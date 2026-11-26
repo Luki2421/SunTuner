@@ -253,11 +253,11 @@ internal fun MetricTile(
 }
 
 internal fun planStateTag(state: PlanState): Pair<String, Tone> = when (state) {
-    PlanState.STOCK_UNMODIFIED -> "原厂 CDT" to Tone.NEUTRAL
-    PlanState.CDT_WRITTEN -> "CDT 已写入" to Tone.POSITIVE
-    PlanState.CDT_RECOVERY_REQUIRED -> "CDT 与备份不一致" to Tone.DANGER
-    PlanState.EXTERNAL_RUNTIME -> "外部运行时校准" to Tone.DANGER
-    PlanState.CORRUPT_CDT -> "CDT 分区异常" to Tone.DANGER
+    PlanState.STOCK_UNMODIFIED -> "Fabryczna CDT" to Tone.NEUTRAL
+    PlanState.CDT_WRITTEN -> "CDT zapisana" to Tone.POSITIVE
+    PlanState.CDT_RECOVERY_REQUIRED -> "CDT różni się od kopii" to Tone.DANGER
+    PlanState.EXTERNAL_RUNTIME -> "Zewnętrzna kalibracja w locie" to Tone.DANGER
+    PlanState.CORRUPT_CDT -> "Błąd partycji CDT" to Tone.DANGER
 }
 
 internal fun decimal(value: Double, digits: Int = 1): String = String.format(Locale.ROOT, "%.${digits}f", value)

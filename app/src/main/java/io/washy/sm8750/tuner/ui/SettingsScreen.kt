@@ -51,7 +51,7 @@ internal fun SettingsScreen(
     }
 
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        ScreenHeading("设置")
+        ScreenHeading("Ustawienia")
         Column(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -62,7 +62,7 @@ internal fun SettingsScreen(
                 color = MaterialTheme.colorScheme.surfaceContainer,
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("深浅色", style = MaterialTheme.typography.titleMedium)
+                    Text("Motyw", style = MaterialTheme.typography.titleMedium)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         for (option in ThemeMode.entries) {
                             FilterChip(
@@ -72,7 +72,7 @@ internal fun SettingsScreen(
                             )
                         }
                     }
-                    Text("主色", style = MaterialTheme.typography.titleMedium)
+                    Text("Kolor główny", style = MaterialTheme.typography.titleMedium)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         for (option in ThemeAccent.entries) {
                             FilterChip(
@@ -135,13 +135,13 @@ private fun AboutCard(
                     ExpressiveLoadingIndicator(Modifier.padding(end = 8.dp).size(18.dp))
                 }
                 Text(when (updateState) {
-                    UpdateState.Checking -> "检查中…"
-                    UpdateState.StartingDownload -> "正在开始下载…"
-                    else -> "检查更新"
+                    UpdateState.Checking -> "Sprawdzanie…"
+                    UpdateState.StartingDownload -> "Rozpoczynanie pobierania…"
+                    else -> "Sprawdź aktualizacje"
                 })
             }
             Text(
-                "版本 $versionName",
+                "Wersja $versionName",
                 modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 12.dp),
                 style = typography.labelSmall.tabular(),
                 color = colors.onSurfaceVariant,
@@ -159,12 +159,12 @@ private fun AvailableUpdateDialog(update: UpdateState.Available, onDismiss: () -
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("发现新版本 ${update.version}") },
+        title = { Text("Nowa wersja ${update.version}") },
         text = if (notes.isBlank()) null else {
             { Text(notes, Modifier.heightIn(max = 240.dp).verticalScroll(rememberScrollState())) }
         },
-        confirmButton = { TextButton(onClick = onDownload) { Text("下载更新") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("稍后") } },
+        confirmButton = { TextButton(onClick = onDownload) { Text("Pobierz aktualizację") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Później") } },
     )
 }
 
@@ -179,7 +179,7 @@ private fun SettingsScreenPreview() {
             onThemeModeChange = {},
             onAccentChange = {},
             versionName = "0.5.2beta",
-            updateState = UpdateState.Available("0.5.3beta", "## 更新内容\n- 优化电压计划显示", ""),
+            updateState = UpdateState.Available("0.5.3beta", "## Zmiany\n- Lepsze wyświetlanie planu napięć", ""),
             onCheckUpdate = {},
             onDismissUpdate = {},
             onDownloadUpdate = {},

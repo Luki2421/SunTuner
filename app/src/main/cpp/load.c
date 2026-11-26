@@ -360,13 +360,13 @@ int main(int argc, char *argv[]) {
         else if (strcmp(argv[4], "int") == 0) workload = WORKLOAD_INT;
         else if (strcmp(argv[4], "fp") == 0) workload = WORKLOAD_FP;
         else {
-            fprintf(stderr, "ERROR 算力测试类型无效\n");
+            fprintf(stderr, "ERROR Nieprawidłowy typ testu wydajności\n");
             return 2;
         }
     }
     if (mask < 1 || mask > 255 || threads < 1 || threads > MAX_THREADS ||
         seconds < 5 || seconds > 3600) {
-        fprintf(stderr, "ERROR 烤机参数无效\n");
+        fprintf(stderr, "ERROR Nieprawidłowe parametry testu\n");
         return 2;
     }
     unsigned selected[CORE_COUNT], cores = 0;
@@ -374,7 +374,7 @@ int main(int argc, char *argv[]) {
         if (mask & (1L << core)) selected[cores++] = core;
     }
     if (threads < cores) {
-        fprintf(stderr, "ERROR 每个选中的核心至少需要一个线程\n");
+        fprintf(stderr, "ERROR Każdy wybrany rdzeń potrzebuje co najmniej jednego wątku\n");
         return 2;
     }
 
@@ -396,7 +396,7 @@ int main(int argc, char *argv[]) {
     bool valid = created == (unsigned) threads;
     for (unsigned i = 0; i < created; ++i) {
         if (workers[i].affinity_error) {
-            fprintf(stderr, "ERROR CPU%u 绑核失败，errno=%d\n", workers[i].core, workers[i].affinity_error);
+            fprintf(stderr, "ERROR Przypięcie do CPU%u nieudane, errno=%d\n", workers[i].core, workers[i].affinity_error);
             valid = false;
         }
     }
@@ -410,7 +410,7 @@ int main(int argc, char *argv[]) {
         sample_policy(policies[i], &samples[i]);
         point_count[i] = read_residency(policies[i], before[i]);
         if (!point_count[i] || !samples[i].nominal_max || !samples[i].highest_limit) {
-            fprintf(stderr, "ERROR policy%u 频率驻留表不可用\n", policies[i]);
+            fprintf(stderr, "ERROR Tabela rozkładu częstotliwości policy%u niedostępna\n", policies[i]);
             valid = false;
         }
     }
@@ -443,11 +443,11 @@ int main(int argc, char *argv[]) {
         if (result > 0) canceled = true;
         if (result < 0) {
             valid = false;
-            fprintf(stderr, "ERROR 烤机控制管道异常\n");
+            fprintf(stderr, "ERROR Błąd potoku sterowania testem\n");
         }
         if (atomic_load(&affinity_lost)) {
             valid = false;
-            fprintf(stderr, "ERROR 压测线程离开了指定核心\n");
+            fprintf(stderr, "ERROR Wątek testu opuścił przypisany rdzeń\n");
         }
         if (!valid || canceled || atomic_load(&fp_failed)) break;
         if (workload == WORKLOAD_MIXED && step < load_steps) {
@@ -479,18 +479,18 @@ int main(int argc, char *argv[]) {
     uint64_t elapsed = end_wall - begin;
     for (unsigned i = 0; valid && !canceled && i < 2; ++i) {
         if (use_policy[i] && read_residency(policies[i], after[i]) != point_count[i]) {
-            fprintf(stderr, "ERROR policy%u 频率驻留复读失败\n", policies[i]);
+            fprintf(stderr, "ERROR Ponowny odczyt rozkładu częstotliwości policy%u nieudany\n", policies[i]);
             valid = false;
         }
     }
     for (unsigned i = 0; i < created; ++i) pthread_join(workers[i].thread, NULL);
     if (atomic_load(&affinity_lost)) valid = false;
     if (atomic_load(&fp_failed)) {
-        fprintf(stderr, "ERROR OpenBLAS 矩阵乘法结果校验失败\n");
+        fprintf(stderr, "ERROR Weryfikacja wyniku mnożenia macierzy OpenBLAS nieudana\n");
         valid = false;
     }
     if (!valid) {
-        fprintf(stderr, "ERROR 未完成所有绑核负载和采样\n");
+        fprintf(stderr, "ERROR Nie ukończono wszystkich obciążeń i próbkowania\n");
         return 1;
     }
     if (canceled) {
@@ -502,7 +502,7 @@ int main(int argc, char *argv[]) {
         if (!use_policy[i]) continue;
         for (unsigned j = 0; j < point_count[i]; ++j) {
             if (after[i][j].freq != before[i][j].freq || after[i][j].ticks < before[i][j].ticks) {
-                fprintf(stderr, "ERROR policy%u 烤机期间频率计数被重置\n", policies[i]);
+                fprintf(stderr, "ERROR Licznik częstotliwości policy%u zresetował się w trakcie testu\n", policies[i]);
                 return 1;
             }
         }

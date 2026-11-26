@@ -91,10 +91,10 @@ internal fun VoltageScreen(
     if (confirmEnable) {
         AlertDialog(
             onDismissRequest = { confirmEnable = false },
-            title = { Text("开启降压") },
-            text = { Text("将先备份原厂分区，再写入 CDT 降压标志并校验。重启后可检查电压计划是否变化。") },
-            confirmButton = { Button(onClick = { confirmEnable = false; onEnableCdt() }) { Text("写入 CDT") } },
-            dismissButton = { TextButton(onClick = { confirmEnable = false }) { Text("取消") } },
+            title = { Text("Włącz undervolt") },
+            text = { Text("Najpierw powstanie kopia fabrycznej partycji, potem zapis flagi undervoltu w CDT i weryfikacja. Po restarcie sprawdź, czy plan napięć się zmienił.") },
+            confirmButton = { Button(onClick = { confirmEnable = false; onEnableCdt() }) { Text("Zapisz CDT") } },
+            dismissButton = { TextButton(onClick = { confirmEnable = false }) { Text("Anuluj") } },
         )
     }
 
@@ -102,32 +102,32 @@ internal fun VoltageScreen(
         val recoveryRequired = cdtState == PlanState.CDT_RECOVERY_REQUIRED
         AlertDialog(
             onDismissRequest = { confirmRestore = false },
-            title = { Text("还原 CDT 分区") },
+            title = { Text("Przywróć partycję CDT") },
             text = {
                 Column {
                     Text(
                         when {
-                            legacyCdt -> "当前 CDT 由旧版写入。请选择本机原厂备份还原，重启后再开启降压。"
-                            recoveryRequired -> "当前分区与原厂备份不一致。将写回原厂备份并校验整个分区。"
-                            else -> "可使用自动备份，或选择此前从本机导出的原厂镜像。所选镜像通过校验后会直接写入。"
+                            legacyCdt -> "Bieżącą CDT zapisała stara wersja. Przywróć fabryczną kopię tego urządzenia, zrestartuj i dopiero wtedy włącz undervolt."
+                            recoveryRequired -> "Partycja różni się od fabrycznej kopii. Kopia zostanie zapisana z powrotem, a cała partycja zweryfikowana."
+                            else -> "Użyj automatycznej kopii albo wybierz fabryczny obraz wyeksportowany wcześniej z tego urządzenia. Po weryfikacji zostanie zapisany od razu."
                         }
                     )
-                    TextButton(onClick = { confirmRestore = false; onRestoreCdtFromFile() }) { Text("从镜像文件还原") }
+                    TextButton(onClick = { confirmRestore = false; onRestoreCdtFromFile() }) { Text("Przywróć z pliku obrazu") }
                 }
             },
-            confirmButton = { Button(onClick = { confirmRestore = false; onRestoreCdt() }) { Text("还原分区") } },
-            dismissButton = { TextButton(onClick = { confirmRestore = false }) { Text("取消") } },
+            confirmButton = { Button(onClick = { confirmRestore = false; onRestoreCdt() }) { Text("Przywróć partycję") } },
+            dismissButton = { TextButton(onClick = { confirmRestore = false }) { Text("Anuluj") } },
         )
     }
 
     val busy = state.operation != null
     val (status, tone) = when {
-        cdtState == null -> "CDT 状态待确认" to Tone.WARNING
-        legacyCdt -> "旧版 CDT · 需还原" to Tone.WARNING
+        cdtState == null -> "Stan CDT niepotwierdzony" to Tone.WARNING
+        legacyCdt -> "Stara CDT · wymaga przywrócenia" to Tone.WARNING
         device?.sm8850 == true && cdtState == PlanState.CDT_WRITTEN -> sm8850CdtState(device)
         partition?.standalone == true && cdtState == PlanState.CDT_WRITTEN -> {
-            if (partition.pendingReboot) "CDT 已写 · 待重启" to Tone.WARNING
-            else "CDT 已写 · 效果未确认" to Tone.INFO
+            if (partition.pendingReboot) "CDT zapisana · czeka na restart" to Tone.WARNING
+            else "CDT zapisana · efekt niepotwierdzony" to Tone.INFO
         }
         else -> planStateTag(cdtState)
     }
@@ -144,9 +144,9 @@ internal fun VoltageScreen(
     }
     val tableLayouts = rememberVoltageTableLayouts(tables, showPower)
     Column(modifier.fillMaxSize()) {
-        ScreenHeading("电压计划") {
+        ScreenHeading("Plan napięć") {
             TonalAction(
-                TunerSymbol.REFRESH, "刷新", !busy,
+                TunerSymbol.REFRESH, "Odśwież", !busy,
                 loading = state.operation == Operation.READING,
                 onClick = onRefresh,
             )
@@ -187,9 +187,9 @@ internal fun VoltageScreen(
                     item {
                         Text(
                             when {
-                                partition?.standalone == true -> "当前电压计划不可用。"
-                                state.benchmarkDevice?.voltagePlanSupported == false -> "当前内核缺少匹配的电压读表模块。"
-                                else -> "当前电压计划不可用，点击右上角刷新。"
+                                partition?.standalone == true -> "Plan napięć niedostępny."
+                                state.benchmarkDevice?.voltagePlanSupported == false -> "Brak modułu odczytu napięć dla tego jądra."
+                                else -> "Plan napięć niedostępny. Odśwież przyciskiem w prawym górnym rogu."
                             },
                             modifier = Modifier.padding(8.dp),
                             style = MaterialTheme.typography.bodyMedium,
@@ -200,7 +200,7 @@ internal fun VoltageScreen(
                 for ((domain, frequencies) in systemFrequencies.toSortedMap()) {
                     item(key = "system_$domain") {
                         Column(Modifier.padding(horizontal = 7.dp, vertical = 4.dp)) {
-                            Text("PDP$domain · 系统频点 MHz", style = MaterialTheme.typography.titleSmall)
+                            Text("PDP$domain · częstotliwości systemu MHz", style = MaterialTheme.typography.titleSmall)
                             Text(
                                 frequencies.asReversed().joinToString(" · ") { decimal(it / 1000.0) },
                                 style = MaterialTheme.typography.bodySmall.tabular(),
@@ -251,10 +251,10 @@ internal fun VoltageScreen(
 private data class VoltageTable(val domain: Int, val levels: List<Level>, val baseline: Map<Int, Level>)
 
 private fun sm8850CdtState(device: DevicePlan): Pair<String, Tone> {
-    if (device.cdtPendingReboot) return "CDT 已写 · 待重启" to Tone.WARNING
+    if (device.cdtPendingReboot) return "CDT zapisana · czeka na restart" to Tone.WARNING
     val baseline = device.baseline
     if (device.baselineSource != BaselineSource.PERSISTED || baseline == null) {
-        return "CDT 已写 · 效果未确认" to Tone.INFO
+        return "CDT zapisana · efekt niepotwierdzony" to Tone.INFO
     }
     val deltas = device.current.zip(baseline).mapNotNull { (current, stock) ->
         val live = current.millivolts ?: return@mapNotNull null
@@ -262,9 +262,9 @@ private fun sm8850CdtState(device: DevicePlan): Pair<String, Tone> {
         live - original
     }
     return when {
-        deltas.any { it < 0 } && deltas.none { it > 0 } -> "CDT 已写 · 计划电压下降" to Tone.POSITIVE
-        deltas.any { it != 0 } -> "CDT 已写 · 计划电压有变化" to Tone.INFO
-        else -> "CDT 已写 · 计划电压无变化" to Tone.WARNING
+        deltas.any { it < 0 } && deltas.none { it > 0 } -> "CDT zapisana · napięcia w planie spadły" to Tone.POSITIVE
+        deltas.any { it != 0 } -> "CDT zapisana · napięcia w planie się zmieniły" to Tone.INFO
+        else -> "CDT zapisana · napięcia w planie bez zmian" to Tone.WARNING
     }
 }
 
@@ -293,7 +293,7 @@ private fun CdtToolbar(
             StatusPill(status, tone)
         }
         if (!cdtWritten && !cdtUncertain) {
-            FilledTonalButton(onClick = onBackupCdt, enabled = !busy) { Text("备份 CDT") }
+            FilledTonalButton(onClick = onBackupCdt, enabled = !busy) { Text("Kopia CDT") }
         }
         val actionState = if (cdtState == PlanState.STOCK_UNMODIFIED &&
             device?.state == PlanState.EXTERNAL_RUNTIME
@@ -301,22 +301,22 @@ private fun CdtToolbar(
         when (actionState) {
             PlanState.STOCK_UNMODIFIED -> {
                 if (canEnable) {
-                    Button(onClick = onAskEnable, enabled = !busy) { Text("开启降压") }
+                    Button(onClick = onAskEnable, enabled = !busy) { Text("Włącz undervolt") }
                 }
             }
             PlanState.CDT_WRITTEN ->
-                FilledTonalButton(onClick = onAskRestore, enabled = !busy) { Text("还原原厂") }
+                FilledTonalButton(onClick = onAskRestore, enabled = !busy) { Text("Przywróć fabryczne") }
             PlanState.CDT_RECOVERY_REQUIRED ->
-                Button(onClick = onAskRestore, enabled = !busy) { Text("还原分区") }
+                Button(onClick = onAskRestore, enabled = !busy) { Text("Przywróć partycję") }
             PlanState.EXTERNAL_RUNTIME -> {
-                Button(onClick = onRebootNow, enabled = !busy) { Text("重启") }
+                Button(onClick = onRebootNow, enabled = !busy) { Text("Restart") }
                 if (cdtWritten || canRestoreWithoutPlan || device?.hasCdtBackup == true) {
-                    FilledTonalButton(onClick = onAskRestore, enabled = !busy) { Text("还原 CDT") }
+                    FilledTonalButton(onClick = onAskRestore, enabled = !busy) { Text("Przywróć CDT") }
                 }
             }
             PlanState.CORRUPT_CDT, null -> {
                 if (!cdtUncertain && canRestoreWithoutPlan) {
-                    FilledTonalButton(onClick = onAskRestore, enabled = !busy) { Text("还原 CDT") }
+                    FilledTonalButton(onClick = onAskRestore, enabled = !busy) { Text("Przywróć CDT") }
                 }
             }
         }
@@ -414,8 +414,8 @@ private fun VoltageChartCard(
     ) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("频率与电压", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                if (estimated) Text("SCMI 估算", style = MaterialTheme.typography.labelSmall)
+                Text("Częstotliwość i napięcie", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                if (estimated) Text("Szacunek SCMI", style = MaterialTheme.typography.labelSmall)
             }
 
             PlanChart(traceColors)
@@ -430,7 +430,7 @@ private fun VoltageChartCard(
                         Text("PDP$domain", color = colors.getValue(domain), style = MaterialTheme.typography.labelMedium)
                         for (trace in series) {
                             ChartLegend(
-                                if (trace.original) "原厂" else "当前",
+                                if (trace.original) "Fabryczne" else "Bieżące",
                                 traceColors.getValue(trace),
                                 dashed = trace.original,
                             )
@@ -460,7 +460,7 @@ private fun PlanChart(traceColors: Map<VoltageTrace, Color>) {
         }
         Column(Modifier.weight(1f)) {
             Canvas(Modifier.fillMaxWidth().height(chartHeight).semantics {
-                contentDescription = "各核心簇的频率与电压曲线"
+                contentDescription = "Krzywe częstotliwości i napięcia klastrów rdzeni"
             }) {
                 val inset = 3.dp.toPx()
                 val width = (size.width - 2 * inset).coerceAtLeast(0f)
@@ -566,11 +566,11 @@ private data class VoltageTableLayout(
 
 private fun voltageTableRows(table: VoltageTable, showPower: Boolean): List<VoltageRowValues> = buildList {
     val heading = when {
-        showPower -> "估算功耗 mW"
-        table.baseline.isNotEmpty() -> "当前"
-        else -> "电压 mV"
+        showPower -> "Szac. moc mW"
+        table.baseline.isNotEmpty() -> "Bieżące"
+        else -> "Napięcie mV"
     }
-    add(VoltageRowValues("MHz", heading, "原厂", "ΔmV"))
+    add(VoltageRowValues("MHz", heading, "Fabryczne", "ΔmV"))
     for (level in table.levels) {
         val current = level.millivolts
         val original = table.baseline[level.khz]?.millivolts

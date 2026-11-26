@@ -62,19 +62,19 @@ set_performance() {
         if [ "$policy" = 0 ]; then bits=63; else bits=192; fi
         [ "$((mask & bits))" -ne 0 ] || continue
         dir="$cpu/cpufreq/policy$policy"
-        grep -qw performance "$dir/scaling_available_governors" || die "policy$policy 缺少 performance 调速器"
+        grep -qw performance "$dir/scaling_available_governors" || die "policy$policy nie ma governora performance"
         governor=$(cat "$dir/scaling_governor")
-        [ -n "$governor" ] || die "无法读取 policy$policy 的调速器"
+        [ -n "$governor" ] || die "Nie można odczytać governora policy$policy"
         printf '%s %s\n' "$policy" "$governor" >> "$work/governors"
     done
     mv "$work/governors" "$session/stress-governors"
     while read -r policy governor; do
         dir="$cpu/cpufreq/policy$policy"
-        [ "$(cat "$dir/scaling_governor")" = "$governor" ] || die "policy$policy 正被其他程序调频"
+        [ "$(cat "$dir/scaling_governor")" = "$governor" ] || die "policy$policy jest sterowana przez inny program"
         if [ "$governor" != performance ]; then
-            printf 'performance\n' > "$dir/scaling_governor" || die "无法切换 policy$policy 的调速器"
+            printf 'performance\n' > "$dir/scaling_governor" || die "Nie można zmienić governora policy$policy"
         fi
-        [ "$(cat "$dir/scaling_governor")" = performance ] || die "policy$policy 未进入 performance 模式"
+        [ "$(cat "$dir/scaling_governor")" = performance ] || die "policy$policy nie przeszła w tryb performance"
     done < "$session/stress-governors"
 }
 
@@ -92,19 +92,19 @@ lock_frequencies() {
     for policy in 0 6; do
         if [ "$policy" = 0 ]; then bits=63; khz=$freq0; else bits=192; khz=$freq1; fi
         if [ "$((mask & bits))" = 0 ]; then
-            [ "$khz" = 0 ] || die "未选中 policy$policy 的核心"
+            [ "$khz" = 0 ] || die "Nie wybrano rdzeni policy$policy"
         else
-            case "$khz" in [1-9][0-9][0-9][0-9][0-9][0-9]|[1-9][0-9][0-9][0-9][0-9][0-9][0-9]) ;; *) die "锁频值无效" ;; esac
+            case "$khz" in [1-9][0-9][0-9][0-9][0-9][0-9]|[1-9][0-9][0-9][0-9][0-9][0-9][0-9]) ;; *) die "Nieprawidłowa stała częstotliwość" ;; esac
             if ! grep -qw "$khz" "$cpu/cpufreq/policy$policy/scaling_available_frequencies"; then
                 is_sm8850 && sm8850_boost_frequencies "$policy" | grep -qx "$khz" ||
-                    die "policy$policy 不支持 $khz kHz"
+                    die "policy$policy nie obsługuje $khz kHz"
             fi
         fi
     done
-    [ ! -d "$modules/sm8750_stress_qos" ] || die "已有其他任务正在使用锁频模块"
+    [ ! -d "$modules/sm8750_stress_qos" ] || die "Moduł blokady częstotliwości jest używany przez inne zadanie"
     : > "$session/stress-qos"
     local asset
-    asset=$(kernel_module_asset stress-qos) || die "当前内核缺少匹配的锁频模块"
+    asset=$(kernel_module_asset stress-qos) || die "Brak modułu blokady częstotliwości dla tego jądra"
     cp "$bundle/$asset" "$work/sm8750_stress_qos.ko"
     load_owned sm8750_stress_qos "pdp0_khz=$freq0" "pdp1_khz=$freq1"
 }
@@ -118,13 +118,13 @@ cleanup() {
         pvc_pid=
     fi
     if [ -d "$modules/sm8750_pvc_corr_ro" ]; then
-        rmmod sm8750_pvc_corr_ro || { printf 'ERROR PVC 采样模块卸载失败\n' >&2; rc=1; }
+        rmmod sm8750_pvc_corr_ro || { printf 'ERROR Nie udało się wyładować modułu próbkowania PVC\n' >&2; rc=1; }
     fi
-    restore_governors || { printf 'ERROR 调速器恢复失败，刷新时会重新尝试\n' >&2; rc=1; }
-    restore_frequency_lock || { printf 'ERROR 临时频率上限清理失败，刷新时会重新尝试\n' >&2; rc=1; }
-    unload_scmi_module || { printf 'ERROR SCMI 读表模块卸载失败\n' >&2; rc=1; }
+    restore_governors || { printf 'ERROR Przywrócenie governora nieudane, ponowna próba przy odświeżeniu\n' >&2; rc=1; }
+    restore_frequency_lock || { printf 'ERROR Usunięcie tymczasowego limitu częstotliwości nieudane, ponowna próba przy odświeżeniu\n' >&2; rc=1; }
+    unload_scmi_module || { printf 'ERROR Nie udało się wyładować modułu odczytu SCMI\n' >&2; rc=1; }
     if [ "$owned_observer" = 1 ] && [ -d "$modules/sm8750_acd_observer" ]; then
-        rmmod sm8750_acd_observer || { printf 'ERROR ACD 状态探针卸载失败\n' >&2; rc=1; }
+        rmmod sm8750_acd_observer || { printf 'ERROR Nie udało się wyładować sondy stanu ACD\n' >&2; rc=1; }
     fi
     [ -z "$work" ] || rm -rf -- "$work" || rc=1
     exit "$rc"
@@ -155,7 +155,7 @@ policy_cores() {
 
 check_cpu_policy() {
     [ "$(cat "$cpu/cpufreq/policy$1/related_cpus" 2>/dev/null)" = "$(policy_cores "$1")" ] ||
-        die "policy$1 的 CPU 簇布局与 6+2 适配不匹配"
+        die "Układ klastra CPU policy$1 nie pasuje do konfiguracji 6+2"
 }
 
 kernel_page_size() {
@@ -244,7 +244,7 @@ policy_frequencies() {
         check_cpu_policy "$policy"
         frequencies=$(cat "$cpu/cpufreq/policy$policy/scaling_available_frequencies" 2>/dev/null) &&
             [ -n "$frequencies" ] ||
-            die "无法读取 policy$policy 频点表"
+            die "Nie można odczytać tabeli częstotliwości policy$policy"
         boost=$(sm8850_boost_frequencies "$policy" | tr '\n' ' ')
         printf 'POLICY %s %s %s\n' "$policy" "$frequencies" "$boost"
     done
@@ -254,8 +254,8 @@ cpu_frequencies() {
     local attempt online policies frequencies failure
     for attempt in 1 2 3; do
         failure=
-        online=$(cat "$cpu/online") || die "无法读取在线 CPU"
-        policies=$(online_policies "$online") || die "在线 CPU 状态无效"
+        online=$(cat "$cpu/online") || die "Nie można odczytać aktywnych CPU"
+        policies=$(online_policies "$online") || die "Nieprawidłowy stan aktywnych CPU"
         if frequencies=$(policy_frequencies $policies 2>&1); then
             if [ "$online" = "$(cat "$cpu/online" 2>/dev/null)" ]; then
                 printf 'ONLINE %s\n%s\n' "$online" "$frequencies"
@@ -265,11 +265,11 @@ cpu_frequencies() {
             failure=${frequencies##*ERROR }
         fi
     done
-    die "${failure:-在线 CPU 状态持续变化，无法读取一致的频点表}"
+    die "${failure:-Stan aktywnych CPU ciągle się zmienia, nie można odczytać spójnej tabeli częstotliwości}"
 }
 
 read_frequencies() {
-    uses_sysfs_frequencies || die "当前平台未启用系统频点读取"
+    uses_sysfs_frequencies || die "Odczyt częstotliwości systemu nie jest włączony dla tej platformy"
     printf 'BOOT %s\n' "$(cat "$boot_file")"
     if kernel_module_asset stress-qos >/dev/null; then printf 'FIXED 1\n'; else printf 'FIXED 0\n'; fi
     if kernel_module_asset qcom-scmi-ro >/dev/null; then printf 'VOLTAGE 1\n'; else printf 'VOLTAGE 0\n'; fi
@@ -277,33 +277,33 @@ read_frequencies() {
 }
 
 check_firmware() {
-    [ "$(id -u)" = 0 ] || die "需要 Root 权限"
+    [ "$(id -u)" = 0 ] || die "Wymagane uprawnienia root"
     case "$action" in
         cdt_backup|cdt_status|cdt_recover|cdt_restore) return 0 ;;
         cdt_enable) if is_sm8845; then return 0; fi ;;
     esac
     if ! uses_sysfs_frequencies; then
         [ -d "$cpu/cpufreq/policy0" ] && [ -d "$cpu/cpufreq/policy6" ] ||
-            die "缺少 CPU policy0/policy6 调频接口"
+            die "Brak interfejsu taktowania CPU policy0/policy6"
     fi
     case "$action" in
         read|cdt_enable)
-            [ -d /sys/bus/scmi_protocol ] || die "缺少 /sys/bus/scmi_protocol 接口" ;;
+            [ -d /sys/bus/scmi_protocol ] || die "Brak interfejsu /sys/bus/scmi_protocol" ;;
     esac
 }
 
 load_owned() {
     name=$1
     shift
-    [ ! -d "$modules/$name" ] || die "模块 $name 正在被其他程序使用"
-    insmod "$work/$name.ko" "$@" || die "加载 $name 失败（当前内核 $(uname -r)）"
+    [ ! -d "$modules/$name" ] || die "Moduł $name jest używany przez inny program"
+    insmod "$work/$name.ko" "$@" || die "Ładowanie $name nieudane (jądro $(uname -r))"
 }
 
 plan() {
     local driver=qcom-scmi-ro
     if [ "$owned_plan" = sm8750_scmi_plan_ro ]; then driver=sm8750-scmi-plan-ro; fi
     set -- /sys/bus/scmi_protocol/drivers/"$driver"/*/snapshot
-    [ "$#" = 1 ] && [ -r "$1" ] || die "SCMI PERF 读表模块未绑定"
+    [ "$#" = 1 ] && [ -r "$1" ] || die "Moduł odczytu SCMI PERF nie jest powiązany"
     cat "$1"
 }
 
@@ -315,7 +315,7 @@ stock_slot() {
 }
 
 prepare_cdt_tool() {
-    [ -r "$bundle/cdt_tool" ] || die "缺少 CDT 工具二进制"
+    [ -r "$bundle/cdt_tool" ] || die "Brak pliku narzędzia CDT"
     cp "$bundle/cdt_tool" "$work/cdt_tool"
     chmod 700 "$work/cdt_tool"
 }
@@ -344,9 +344,9 @@ probe_apns_slot() {
 }
 
 inspect_state() {
-    cdt_dev=$(find_cdt_dev) || die "未找到 /dev/block/by-name/cdt 分区"
+    cdt_dev=$(find_cdt_dev) || die "Nie znaleziono partycji /dev/block/by-name/cdt"
     cdt_tool status "$cdt_dev" "$persistent/cdt-orig.bin" > "$work/cdt.status" ||
-        die "读取 CDT 分区状态失败"
+        die "Odczyt stanu partycji CDT nieudany"
     boot_cdt=unknown
     boot_platform_info=unknown
     read_cdt_status "$work/cdt.status"
@@ -414,8 +414,8 @@ maybe_persist_stock_baseline() {
         return 0
     fi
     rm -f -- "$candidate"
-    if is_sm8850 && [ "$action" = cdt_enable ]; then die "无法保存刷入前的电压计划"; fi
-    printf 'WARN 无法保存刷入前的电压计划\n' >&2
+    if is_sm8850 && [ "$action" = cdt_enable ]; then die "Nie można zapisać planu napięć sprzed zapisu"; fi
+    printf 'WARN Nie można zapisać planu napięć sprzed zapisu\n' >&2
 }
 
 scmi_module_busy() {
@@ -441,9 +441,9 @@ unload_scmi_module() {
 
 load_scmi_module() {
     local asset
-    asset=$(kernel_module_asset qcom-scmi-ro) || die "缺少对应内核的 SCMI 电压读表模块"
-    scmi_module_busy && die "SCMI 读表模块正在被其他程序使用"
-    insmod_scmi_asset "$asset" || die "加载 qcom-scmi-ro 失败（当前内核 $(uname -r)）"
+    asset=$(kernel_module_asset qcom-scmi-ro) || die "Brak modułu odczytu napięć SCMI dla tego jądra"
+    scmi_module_busy && die "Moduł odczytu SCMI jest używany przez inny program"
+    insmod_scmi_asset "$asset" || die "Ładowanie qcom-scmi-ro nieudane (jądro $(uname -r))"
 }
 
 report() {
@@ -458,9 +458,9 @@ report() {
 }
 
 prepare_report() {
-    online=$(cat "$cpu/online") || die "无法读取在线 CPU"
+    online=$(cat "$cpu/online") || die "Nie można odczytać aktywnych CPU"
     printf '%s\n' "$online" | grep -Eq '^[0-7](-[0-7])?(,[0-7](-[0-7])?)*$' ||
-        die "在线 CPU 状态无效"
+        die "Nieprawidłowy stan aktywnych CPU"
     local baseline_file="$persistent/stock-baseline.csv" baseline_boot
     if [ -f "$baseline_file" ]; then
         baseline_boot=$(sed -n '1s/^# boot_id=//p' "$baseline_file" 2>/dev/null) || baseline_boot=
@@ -499,17 +499,17 @@ plan_frequencies() {
 }
 
 validate_current_plan() {
-    plan_frequencies "$work/current" > "$work/current.freq" || die "SCMI 电压计划校验失败"
+    plan_frequencies "$work/current" > "$work/current.freq" || die "Weryfikacja planu napięć SCMI nieudana"
     if uses_sysfs_frequencies; then
         cpu_frequencies > "$work/cpu.freq" ||
-            die "无法读取系统频点校验 SCMI 电压计划"
+            die "Nie można odczytać częstotliwości systemu do weryfikacji planu SCMI"
         awk '
             FNR == NR { plan[$1, $3] = 1; next }
             $1 == "POLICY" {
                 domain = $2 == 0 ? 0 : 1
                 for (i = 3; i <= NF; i++) if (!plan[domain, $i]) exit 1
             }
-        ' "$work/current.freq" "$work/cpu.freq" || die "系统频点与 SCMI 计划不匹配"
+        ' "$work/current.freq" "$work/cpu.freq" || die "Częstotliwości systemu nie pasują do planu SCMI"
     fi
 }
 
@@ -560,18 +560,18 @@ cdt_error() {
         case "$detail" in CDT_ERR=*) printf '%s\n' "$detail" >&2 ;; esac
         case "$detail" in
             CDT_STEP=*|CDT_INFO=*) printf '%s\n' "$detail" >&2 ;;
-            CDT_ERR=rolled_back) printf 'ERROR 已恢复并校验操作前的完整 CDT\n' >&2 ;;
-            CDT_ERR=unchanged) printf 'ERROR 写入未开始，CDT 未更改\n' >&2 ;;
-            CDT_ERR=backup_mismatch) printf 'ERROR 当前 CDT 与原厂备份不一致，请先还原分区。\n' >&2 ;;
-            CDT_ERR=backup_invalid) printf 'ERROR 原厂 CDT 备份无效，已停止写入。\n' >&2 ;;
-            CDT_ERR=layout_unconfirmed:*) printf 'ERROR 无法确认原厂 CDT 布局，请导出兼容性检测结果。\n' >&2 ;;
-            CDT_ERR=legacy_v6_restore_required) printf 'ERROR 当前 CDT 来自旧版错位布局，请先还原原厂备份。\n' >&2 ;;
-            CDT_ERR=restore_image_size) printf 'ERROR CDT 镜像无法读取，或与分区大小不一致。\n' >&2 ;;
-            CDT_ERR=restore_image_invalid) printf 'ERROR CDT 镜像损坏或不是原厂格式。\n' >&2 ;;
-            CDT_ERR=restore_image_mismatch) printf 'ERROR 所选原厂镜像与当前 CDT 不匹配。\n' >&2 ;;
-            CDT_ERR=restore_backup_conflict) printf 'ERROR 无法保存所选备份，或它与已有原厂备份不一致。\n' >&2 ;;
+            CDT_ERR=rolled_back) printf 'ERROR Przywrócono i zweryfikowano pełną CDT sprzed operacji\n' >&2 ;;
+            CDT_ERR=unchanged) printf 'ERROR Zapis się nie rozpoczął, CDT bez zmian\n' >&2 ;;
+            CDT_ERR=backup_mismatch) printf 'ERROR Bieżąca CDT różni się od fabrycznej kopii, najpierw przywróć partycję.\n' >&2 ;;
+            CDT_ERR=backup_invalid) printf 'ERROR Fabryczna kopia CDT jest nieprawidłowa, zapis przerwany.\n' >&2 ;;
+            CDT_ERR=layout_unconfirmed:*) printf 'ERROR Nie można potwierdzić fabrycznego układu CDT, wyeksportuj wynik testu zgodności.\n' >&2 ;;
+            CDT_ERR=legacy_v6_restore_required) printf 'ERROR Bieżąca CDT pochodzi ze starego, błędnego układu, najpierw przywróć fabryczną kopię.\n' >&2 ;;
+            CDT_ERR=restore_image_size) printf 'ERROR Nie można odczytać obrazu CDT lub ma inny rozmiar niż partycja.\n' >&2 ;;
+            CDT_ERR=restore_image_invalid) printf 'ERROR Obraz CDT jest uszkodzony lub nie ma fabrycznego formatu.\n' >&2 ;;
+            CDT_ERR=restore_image_mismatch) printf 'ERROR Wybrany fabryczny obraz nie pasuje do bieżącej CDT.\n' >&2 ;;
+            CDT_ERR=restore_backup_conflict) printf 'ERROR Nie można zapisać wybranej kopii lub różni się od istniejącej kopii fabrycznej.\n' >&2 ;;
             CDT_ERR=rollback_failed:*|CDT_ERR=recovery_failed:*)
-                printf 'ERROR 无法确认 CDT 已恢复，恢复记录已保留。请勿重启，先刷新重试恢复。\n' >&2
+                printf 'ERROR Nie można potwierdzić przywrócenia CDT, zapis odzyskiwania zachowany. Nie restartuj, odśwież i ponów przywracanie.\n' >&2
                 printf 'ERROR %s\n' "$detail" >&2 ;;
             *) [ -z "$detail" ] || printf 'ERROR %s\n' "$detail" >&2 ;;
         esac
@@ -583,9 +583,9 @@ recover_cdt_if_pending() {
     [ -e "$persistent/cdt-orig.bin.transaction" ] || return 0
     printf 'CDT_RECOVERY_BEGIN\n'
     prepare_cdt_tool
-    cdt_dev=$(find_cdt_dev) || die "发现待恢复 CDT，未找到 CDT 分区"
+    cdt_dev=$(find_cdt_dev) || die "Wykryto CDT do przywrócenia, ale nie znaleziono partycji CDT"
     "$work/cdt_tool" recover "$cdt_dev" "$persistent/cdt-orig.bin" 2>"$work/recover.err" ||
-        cdt_error "$work/recover.err" "CDT 恢复失败"
+        cdt_error "$work/recover.err" "Przywracanie CDT nieudane"
     cat "$work/recover.err" >&2
 }
 
@@ -607,9 +607,9 @@ run_cdt_operation() {
             fi
         fi
         if grep -q '^CDT_ERR=no_backup$' "$work/cdt.err"; then
-            die "CDT_NO_BACKUP 未找到原始 CDT 备份，若需移除 Key 7 恢复出厂请二次确认"
+            die "CDT_NO_BACKUP Nie znaleziono oryginalnej kopii CDT, potwierdź ponownie, jeśli chcesz usunąć Key 7 i wrócić do stanu fabrycznego"
         fi
-        cdt_error "$work/cdt.err" "CDT 操作失败"
+        cdt_error "$work/cdt.err" "Operacja CDT nieudana"
     fi
     cat "$work/cdt.err" >&2
 }
@@ -858,22 +858,22 @@ read_diagnostic_file() {
     local name=$1 expected_slot=$2 slot source size max
     case "$name" in
         uefi|xbl|xbl_config)
-            slot=$(diagnostic_slot_suffix) || die "无法确认活动槽位"
-            [ "$slot" = "$expected_slot" ] || die "活动槽位已变化，请重新检测"
-            source=$(find_partition_dev "$name$slot") || die "未找到 $name$slot 分区"
-            [ -b "$source" ] || die "$name$slot 不是块设备"
-            size=$(blockdev --getsize64 "$source") || die "无法获取 $name$slot 分区大小"
+            slot=$(diagnostic_slot_suffix) || die "Nie można potwierdzić aktywnego slotu"
+            [ "$slot" = "$expected_slot" ] || die "Aktywny slot się zmienił, uruchom test ponownie"
+            source=$(find_partition_dev "$name$slot") || die "Nie znaleziono partycji $name$slot"
+            [ -b "$source" ] || die "$name$slot nie jest urządzeniem blokowym"
+            size=$(blockdev --getsize64 "$source") || die "Nie można pobrać rozmiaru partycji $name$slot"
             max=67108864 ;;
         config.gz)
             source=/proc/config.gz
-            [ -r "$source" ] || die "内核未提供可读的 /proc/config.gz"
-            size=$(wc -c < "$source") || die "无法读取内核配置大小"
+            [ -r "$source" ] || die "Jądro nie udostępnia czytelnego /proc/config.gz"
+            size=$(wc -c < "$source") || die "Nie można odczytać rozmiaru konfiguracji jądra"
             size=$(printf '%s' "$size" | tr -d '[:space:]')
             max=4194304 ;;
-        *) die "未知诊断文件" ;;
+        *) die "Nieznany plik diagnostyczny" ;;
     esac
-    case "$size" in ''|*[!0-9]*) die "文件大小无效" ;; esac
-    [ "$size" -gt 0 ] && [ "$size" -le "$max" ] || die "文件大小超出采集范围"
+    case "$size" in ''|*[!0-9]*) die "Nieprawidłowy rozmiar pliku" ;; esac
+    [ "$size" -gt 0 ] && [ "$size" -le "$max" ] || die "Rozmiar pliku poza zakresem zbierania"
     printf 'SIZE %s\n' "$size" >&2
     exec head -c "$size" "$source"
 }
@@ -1002,18 +1002,18 @@ if [ "$action" = crash_logs ]; then
 fi
 
 if [ "$action" = read_frequencies ]; then
-    [ "$#" = 0 ] || die "频点读取参数无效"
-    [ "$(id -u)" = 0 ] || die "需要 Root 权限"
+    [ "$#" = 0 ] || die "Nieprawidłowe parametry odczytu częstotliwości"
+    [ "$(id -u)" = 0 ] || die "Wymagane uprawnienia root"
     read_frequencies
     exit 0
 fi
 
 if [ "$action" = diagnostics ]; then
-    [ "$#" = 0 ] || die "诊断参数无效"
-    [ "$(id -u)" = 0 ] || die "需要 Root 权限"
+    [ "$#" = 0 ] || die "Nieprawidłowe parametry diagnostyki"
+    [ "$(id -u)" = 0 ] || die "Wymagane uprawnienia root"
     mkdir -p "$root"
     exec 9>"$root/lock"
-    flock -n 9 9>&9 || die "有另一个降压或烤机任务正在运行"
+    flock -n 9 9>&9 || die "Trwa inne zadanie undervoltu lub testu"
     work=$(mktemp -d "$root/diagnostics.XXXXXXXX")
     trap 'unload_scmi_module 2>/dev/null || true; rm -rf -- "$work"' EXIT
     trap 'exit 143' TERM HUP INT
@@ -1026,10 +1026,10 @@ if [ "$action" = diagnostics ]; then
 fi
 
 if [ "$action" = diagnostic_file ]; then
-    [ "$#" = 3 ] || die "诊断文件参数无效"
-    [ "$(id -u)" = 0 ] || die "需要 Root 权限"
-    boot=$(cat "$boot_file") || die "无法确认启动 ID"
-    [ -n "$boot" ] && [ "$1" = "$boot" ] || die "设备已重启，请重新检测"
+    [ "$#" = 3 ] || die "Nieprawidłowe parametry pliku diagnostycznego"
+    [ "$(id -u)" = 0 ] || die "Wymagane uprawnienia root"
+    boot=$(cat "$boot_file") || die "Nie można potwierdzić identyfikatora rozruchu"
+    [ -n "$boot" ] && [ "$1" = "$boot" ] || die "Urządzenie zostało zrestartowane, uruchom test ponownie"
     read_diagnostic_file "$2" "$3"
 fi
 
@@ -1038,25 +1038,25 @@ check_firmware
 cdt_stage acquire_lock
 mkdir -p "$root" "$persistent"
 exec 9>"$root/lock"
-flock -n 9 9>&9 || die "有另一个降压或烤机任务正在运行"
+flock -n 9 9>&9 || die "Trwa inne zadanie undervoltu lub testu"
 if [ "$action" = cdt_backup ]; then
-    [ "$#" = 0 ] || die "备份参数无效"
-    cdt_dev=$(find_cdt_dev) || die "未找到 CDT 分区"
-    [ -b "$cdt_dev" ] || die "CDT 路径不是块设备"
+    [ "$#" = 0 ] || die "Nieprawidłowe parametry kopii"
+    cdt_dev=$(find_cdt_dev) || die "Nie znaleziono partycji CDT"
+    [ -b "$cdt_dev" ] || die "Ścieżka CDT nie jest urządzeniem blokowym"
     work=$(mktemp -d "$root/work.XXXXXXXX")
     trap 'rm -rf -- "$work"' EXIT
     trap 'exit 143' TERM HUP INT
     prepare_cdt_tool
-    "$work/cdt_tool" backup "$cdt_dev" "$work/cdt.bin" || die "读取完整 CDT 镜像失败"
-    digest=$(sha256sum "$work/cdt.bin") || die "计算备份校验值失败"
+    "$work/cdt_tool" backup "$cdt_dev" "$work/cdt.bin" || die "Odczyt pełnego obrazu CDT nieudany"
+    digest=$(sha256sum "$work/cdt.bin") || die "Obliczenie sumy kontrolnej kopii nieudane"
     printf 'CDT_SHA256 %s\n' "${digest%% *}"
     printf 'CDT_IMAGE_BEGIN\n'
-    base64 "$work/cdt.bin" || die "读取备份数据失败"
+    base64 "$work/cdt.bin" || die "Odczyt danych kopii nieudany"
     printf '\nCDT_IMAGE_END\n'
     exit 0
 fi
 boot=$(cat "$boot_file")
-case "$boot" in ????????-????-????-????-????????????) ;; *) die "无法确认启动 ID" ;; esac
+case "$boot" in ????????-????-????-????-????????????) ;; *) die "Nie można potwierdzić identyfikatora rozruchu" ;; esac
 case "$action" in
     cdt_status|cdt_recover|cdt_restore)
         work=$(mktemp -d "$root/work.XXXXXXXX")
@@ -1064,34 +1064,34 @@ case "$action" in
         trap 'exit 143' TERM HUP INT
         trap '' PIPE
         if [ "$action" = cdt_restore ] || [ "$#" -gt 0 ]; then
-            [ "$#" -ge 1 ] && [ "$1" = "$boot" ] || die "启动 ID 已改变，请刷新"
+            [ "$#" -ge 1 ] && [ "$1" = "$boot" ] || die "Identyfikator rozruchu się zmienił, odśwież"
         fi
         prepare_cdt_tool
-        cdt_dev=$(find_cdt_dev) || die "未找到 CDT 分区"
+        cdt_dev=$(find_cdt_dev) || die "Nie znaleziono partycji CDT"
         if [ "$action" = cdt_restore ]; then
             shift
             case "$#:${1:-}" in
                 0:) ;;
-                1:--fallback-clean) ! uses_sysfs_frequencies || die "需要原厂 CDT 完整备份才能还原" ;;
-                2:--from-file) [ -f "$2" ] || die "无法打开所选 CDT 镜像" ;;
-                *) die "还原参数无效" ;;
+                1:--fallback-clean) ! uses_sysfs_frequencies || die "Do przywrócenia potrzebna jest pełna fabryczna kopia CDT" ;;
+                2:--from-file) [ -f "$2" ] || die "Nie można otworzyć wybranego obrazu CDT" ;;
+                *) die "Nieprawidłowe parametry przywracania" ;;
             esac
             recover_cdt_if_pending
             cdt_stage restore_and_verify
             # The running plan can still be from the pre-restore CDT until the next boot.
             if [ "$(cat "$persistent/cdt-restore.boot" 2>/dev/null || true)" != "$boot" ]; then
                 printf '%s\n' "$boot" > "$persistent/cdt-restore.boot" ||
-                    die "无法记录本次还原的启动 ID"
+                    die "Nie można zapisać identyfikatora rozruchu dla tego przywracania"
                 restore_marker_added=1
             fi
             run_cdt_operation restore "$cdt_dev" "$@"
         elif [ "$action" = cdt_recover ]; then
-            [ "$#" -le 1 ] || die "恢复参数无效"
+            [ "$#" -le 1 ] || die "Nieprawidłowe parametry odzyskiwania"
             recover_cdt_if_pending
         else
-            [ ! -e "$persistent/cdt-orig.bin.transaction" ] || die "CDT 恢复记录尚未处理，请刷新"
+            [ ! -e "$persistent/cdt-orig.bin.transaction" ] || die "Zapis odzyskiwania CDT nie został obsłużony, odśwież"
             printf 'BOOT %s\n' "$boot"
-            cdt_tool status "$cdt_dev" "$persistent/cdt-orig.bin" > "$work/cdt.status" || die "读取 CDT 分区状态失败"
+            cdt_tool status "$cdt_dev" "$persistent/cdt-orig.bin" > "$work/cdt.status" || die "Odczyt stanu partycji CDT nieudany"
             cat "$work/cdt.status"
             if is_sm8845; then
                 printf 'CDT_STANDALONE=1\n'
@@ -1112,24 +1112,24 @@ work=$(mktemp -d "$root/work.XXXXXXXX")
 trap cleanup EXIT
 trap 'exit 143' TERM HUP INT
 trap '' PIPE
-restore_governors || die "无法恢复上次烤机前的调速器"
-restore_frequency_lock || die "无法清理上次烤机的临时频率上限"
+restore_governors || die "Nie można przywrócić governora sprzed ostatniego testu"
+restore_frequency_lock || die "Nie można usunąć tymczasowego limitu częstotliwości z ostatniego testu"
 case "$action" in
     read|cdt_enable|reboot) recover_cdt_if_pending ;;
 esac
 
 case "$action" in
     reboot)
-        [ "$#" = 1 ] && [ "$1" = "$boot" ] || die "启动 ID 已改变，请刷新"
+        [ "$#" = 1 ] && [ "$1" = "$boot" ] || die "Identyfikator rozruchu się zmienił, odśwież"
         /system/bin/svc power reboot --no-wait ;;
     load)
-        [ "$#" = 7 ] || [ "$#" = 8 ] || die "烤机参数不完整"
-        [ "$1" = "$boot" ] || die "启动 ID 已改变，请刷新"
+        [ "$#" = 7 ] || [ "$#" = 8 ] || die "Niepełne parametry testu"
+        [ "$1" = "$boot" ] || die "Identyfikator rozruchu się zmienił, odśwież"
         shift
         workload=${7:-mixed}
-        case "$workload" in mixed|int|fp) ;; *) die "算力测试类型无效" ;; esac
-        case "$1" in [1-9]|[1-9][0-9]|[1-9][0-9][0-9]) ;; *) die "核心掩码无效" ;; esac
-        [ "$1" -le 255 ] || die "核心掩码无效"
+        case "$workload" in mixed|int|fp) ;; *) die "Nieprawidłowy typ testu wydajności" ;; esac
+        case "$1" in [1-9]|[1-9][0-9]|[1-9][0-9][0-9]) ;; *) die "Nieprawidłowa maska rdzeni" ;; esac
+        [ "$1" -le 255 ] || die "Nieprawidłowa maska rdzeni"
         if uses_sysfs_frequencies; then
             if [ "$(($1 & 63))" != 0 ]; then check_cpu_policy 0; fi
             if [ "$(($1 & 192))" != 0 ]; then check_cpu_policy 6; fi
@@ -1138,7 +1138,7 @@ case "$action" in
             max) set_performance "$1" ;;
             fixed) lock_frequencies "$1" "$5" "$6"; set_performance "$1" ;;
             system) ;;
-            *) die "烤机调频模式无效" ;;
+            *) die "Nieprawidłowy tryb taktowania testu" ;;
         esac
 
         if ! uses_sysfs_frequencies; then
@@ -1173,32 +1173,32 @@ case "$action" in
         load_scmi_module
         report ;;
     cdt_enable)
-        [ "$#" = 1 ] && [ "$1" = "$boot" ] || die "启动 ID 已改变，请刷新"
+        [ "$#" = 1 ] && [ "$1" = "$boot" ] || die "Identyfikator rozruchu się zmienił, odśwież"
         cdt_stage prepare_backend
         prepare_cdt_tool
         cdt_stage inspect_partition
         inspect_state
         cat "$work/cdt.status" >&2
         printf 'CDT_PRE_STATE=%s\n' "$state" >&2
-        [ "$state" != CDT_RECOVERY_REQUIRED ] || die "当前 CDT 与原厂备份不一致，请先还原分区"
+        [ "$state" != CDT_RECOVERY_REQUIRED ] || die "Bieżąca CDT różni się od fabrycznej kopii, najpierw przywróć partycję"
         if is_sm8845; then
             [ "$state" = STOCK_UNMODIFIED ] && [ "$cdt_empty_can_enable" = 1 ] ||
-                die "仅支持已确认原厂模板的全零 CDT"
+                die "Obsługiwana jest tylko wyzerowana CDT z potwierdzonym fabrycznym szablonem"
             printf '%s\n' "$boot" > "$session/cdt-enable.boot" ||
-                die "无法记录本次写入的启动 ID"
+                die "Nie można zapisać identyfikatora rozruchu dla tego zapisu"
             cdt_stage write_and_verify
             run_cdt_operation enable "$cdt_dev"
             exit 0
         fi
         if is_sm8850; then
-            sm8850_cdt_ready || die "当前 CDT 布局或启动状态不满足安全写入条件"
+            sm8850_cdt_ready || die "Układ CDT lub stan rozruchu nie spełnia warunków bezpiecznego zapisu"
         fi
         cdt_stage capture_plan
         load_scmi_module
-        plan > "$work/current" || die "读取 SCMI 计划失败，未开始写入 CDT"
+        plan > "$work/current" || die "Odczyt planu SCMI nieudany, zapis CDT nie został rozpoczęty"
         validate_current_plan
         maybe_persist_stock_baseline "$work/current"
         cdt_stage write_and_verify
         run_cdt_operation enable "$cdt_dev" ;;
-    *) die "未知操作" ;;
+    *) die "Nieznana operacja" ;;
 esac

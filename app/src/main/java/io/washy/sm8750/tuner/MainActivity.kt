@@ -95,9 +95,9 @@ class MainActivity : ComponentActivity() {
                             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                         })
                     } catch (_: ActivityNotFoundException) {
-                        Toast.makeText(this@MainActivity, "无法打开系统安装页", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(this@MainActivity, "Nie można otworzyć instalatora systemu", Toast.LENGTH_SHORT).show()
                     } catch (_: SecurityException) {
-                        Toast.makeText(this@MainActivity, "无法打开系统安装页", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(this@MainActivity, "Nie można otworzyć instalatora systemu", Toast.LENGTH_SHORT).show()
                     }
                 }
             }
@@ -210,7 +210,7 @@ class MainActivity : ComponentActivity() {
                                 try {
                                     uriHandler.openUri(url)
                                 } catch (_: IllegalArgumentException) {
-                                    Toast.makeText(this@MainActivity, "无法打开链接", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(this@MainActivity, "Nie można otworzyć linku", Toast.LENGTH_SHORT).show()
                                 }
                             },
                         )
@@ -273,50 +273,50 @@ private fun TunerApp(
     if (state.cdtLogExportComplete) {
         AlertDialog(
             onDismissRequest = onDismissCdtLogExportResult,
-            title = { Text("刷入日志已保存") },
-            text = { Text("请把保存的日志文件发给开发者排查。") },
-            confirmButton = { TextButton(onClick = onDismissCdtLogExportResult) { Text("完成") } },
+            title = { Text("Zapisano log zapisu CDT") },
+            text = { Text("Wyślij zapisany plik logu autorowi do analizy.") },
+            confirmButton = { TextButton(onClick = onDismissCdtLogExportResult) { Text("Gotowe") } },
         )
     }
 
     state.cdtBackupResult?.let { result ->
         AlertDialog(
             onDismissRequest = onDismissCdtBackupResult,
-            title = { Text("CDT 分区已备份") },
+            title = { Text("Utworzono kopię partycji CDT") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("当前 CDT 完整镜像已保存到所选位置。")
+                    Text("Pełny obraz bieżącej CDT zapisano we wskazanym miejscu.")
                     result.displayName?.let { Text(it, fontWeight = FontWeight.Bold) }
                     Text("SHA-256:\n${result.sha256}", style = MaterialTheme.typography.labelSmall)
                 }
             },
-            confirmButton = { TextButton(onClick = onDismissCdtBackupResult) { Text("完成") } },
+            confirmButton = { TextButton(onClick = onDismissCdtBackupResult) { Text("Gotowe") } },
         )
     }
 
     state.rebootPrompt?.let { prompt ->
-        val title = if (prompt == RebootPrompt.ENABLED_CDT) "CDT 写入成功" else "CDT 还原成功"
+        val title = if (prompt == RebootPrompt.ENABLED_CDT) "Zapis CDT udany" else "Przywracanie CDT udane"
         val body = if (prompt == RebootPrompt.ENABLED_CDT) {
-            "分区校验通过。重启后可检查电压计划是否变化。"
+            "Weryfikacja partycji przebiegła pomyślnie. Po restarcie sprawdź, czy plan napięć się zmienił."
         } else {
-            "分区已还原并校验，需要重启恢复原厂电压。"
+            "Partycja przywrócona i zweryfikowana. Zrestartuj, aby wrócić do fabrycznych napięć."
         }
         AlertDialog(
             onDismissRequest = onDismissReboot,
             title = { Text(title) },
             text = { Text(body) },
-            confirmButton = { Button(onClick = onRebootNow) { Text("立即重启") } },
-            dismissButton = { TextButton(onClick = onDismissReboot) { Text("稍后重启") } },
+            confirmButton = { Button(onClick = onRebootNow) { Text("Restartuj teraz") } },
+            dismissButton = { TextButton(onClick = onDismissReboot) { Text("Później") } },
         )
     }
 
     if (state.pendingRestoreNoBackup) {
         AlertDialog(
             onDismissRequest = onDismissRestoreNoBackup,
-            title = { Text("未找到原厂备份") },
-            text = { Text("该机在安装本应用前已含 Key 7。是否直接移除 Key 7（或还原空分区）？") },
-            confirmButton = { Button(onClick = onRestoreFallbackClean) { Text("确认清理") } },
-            dismissButton = { TextButton(onClick = onDismissRestoreNoBackup) { Text("取消") } },
+            title = { Text("Nie znaleziono kopii fabrycznej") },
+            text = { Text("To urządzenie miało Key 7 przed instalacją aplikacji. Usunąć Key 7 bezpośrednio (lub przywrócić pustą partycję)?") },
+            confirmButton = { Button(onClick = onRestoreFallbackClean) { Text("Wyczyść") } },
+            dismissButton = { TextButton(onClick = onDismissRestoreNoBackup) { Text("Anuluj") } },
         )
     }
 
@@ -330,29 +330,29 @@ private fun TunerApp(
                     selected = tab == 0,
                     onClick = { tab = 0 },
                     alwaysShowLabel = false,
-                    icon = { NavIcon("电压") { VoltageNavIcon() } },
-                    label = { Text("电压") },
+                    icon = { NavIcon("Napięcie") { VoltageNavIcon() } },
+                    label = { Text("Napięcie") },
                 )
                 NavigationBarItem(
                     selected = tab == 1,
                     onClick = { tab = 1 },
                     alwaysShowLabel = false,
-                    icon = { NavIcon("烤机") { BenchmarkNavIcon() } },
-                    label = { Text("烤机") },
+                    icon = { NavIcon("Test") { BenchmarkNavIcon() } },
+                    label = { Text("Test") },
                 )
                 NavigationBarItem(
                     selected = tab == 2,
                     onClick = { tab = 2 },
                     alwaysShowLabel = false,
-                    icon = { NavIcon("日志") { CrashLogNavIcon() } },
-                    label = { Text("日志") },
+                    icon = { NavIcon("Logi") { CrashLogNavIcon() } },
+                    label = { Text("Logi") },
                 )
                 NavigationBarItem(
                     selected = tab == 3,
                     onClick = { tab = 3 },
                     alwaysShowLabel = false,
-                    icon = { NavIcon("设置") { SettingsNavIcon() } },
-                    label = { Text("设置") },
+                    icon = { NavIcon("Ustawienia") { SettingsNavIcon() } },
+                    label = { Text("Ustawienia") },
                 )
             }
         },
@@ -381,7 +381,7 @@ private fun TunerApp(
                                 TextButton(
                                     onClick = onExportCdtFailureLog,
                                     enabled = state.operation == null,
-                                ) { Text("导出完整刷入日志") }
+                                ) { Text("Eksportuj pełny log zapisu") }
                             }
                         }
                     }
@@ -391,7 +391,7 @@ private fun TunerApp(
                         onClick = onExportCdtFailureLog,
                         enabled = state.operation == null,
                         modifier = Modifier.padding(horizontal = 16.dp),
-                    ) { Text("导出上次刷入失败日志") }
+                    ) { Text("Eksportuj log nieudanego zapisu") }
                 }
                 Box(Modifier.weight(1f)) {
                     if (tab == 0) {

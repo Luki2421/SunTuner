@@ -66,13 +66,13 @@ internal fun CrashLogScreen(
         if (uri != null && entry != null) onDownload(uri, entry)
     }
     Column(Modifier.fillMaxSize()) {
-        ScreenHeading("崩溃日志") {
-            TonalAction(TunerSymbol.REFRESH, "刷新日志", !state.busy, loading = state.busy, onClick = onRefresh)
+        ScreenHeading("Logi awarii") {
+            TonalAction(TunerSymbol.REFRESH, "Odśwież logi", !state.busy, loading = state.busy, onClick = onRefresh)
             Box {
-                TonalAction(TunerSymbol.MORE, "更多日志操作", !state.busy) { menuOpen = true }
+                TonalAction(TunerSymbol.MORE, "Więcej opcji logów", !state.busy) { menuOpen = true }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     DropdownMenuItem(
-                        text = { Text("清空日志") },
+                        text = { Text("Wyczyść logi") },
                         onClick = {
                             menuOpen = false
                             pendingDelete = ""
@@ -97,7 +97,7 @@ internal fun CrashLogScreen(
             ) {
                 Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     LogKindIcon(CrashKind.UNKNOWN)
-                    Text("暂无可分析的崩溃记录", style = MaterialTheme.typography.titleMedium)
+                    Text("Brak awarii do analizy", style = MaterialTheme.typography.titleMedium)
                 }
             }
         } else {
@@ -166,10 +166,10 @@ internal fun CrashLogScreen(
                     enabled = !state.busy,
                 ) {
                     SymbolIcon(TunerSymbol.DOWNLOAD)
-                    Text("下载日志", Modifier.padding(start = 8.dp))
+                    Text("Pobierz log", Modifier.padding(start = 8.dp))
                 }
                 TextButton(onClick = { pendingDelete = selected.id }, enabled = !state.busy) {
-                    Text("删除", color = if (state.busy) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error)
+                    Text("Usuń", color = if (state.busy) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error)
                 }
             }
         }
@@ -179,9 +179,9 @@ internal fun CrashLogScreen(
         val clearAll = target.isEmpty()
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
-            title = { Text(if (clearAll) "清空崩溃日志？" else "删除这条崩溃日志？") },
+            title = { Text(if (clearAll) "Wyczyścić logi awarii?" else "Usunąć ten log awarii?") },
             text = {
-                Text("将删除对应的设备崩溃日志和 SunTuner 记录，操作无法撤销。系统只读记录可能保留。")
+                Text("Usunie odpowiednie logi awarii urządzenia i wpisy SunTuner. Tego nie można cofnąć. Wpisy systemowe tylko do odczytu mogą pozostać.")
             },
             confirmButton = {
                 TextButton(
@@ -191,9 +191,9 @@ internal fun CrashLogScreen(
                         onDelete(target.takeUnless(String::isEmpty))
                     },
                     enabled = !state.busy,
-                ) { Text(if (clearAll) "清空" else "删除") }
+                ) { Text(if (clearAll) "Wyczyść" else "Usuń") }
             },
-            dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("取消") } },
+            dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("Anuluj") } },
         )
     }
 
@@ -231,15 +231,15 @@ private fun CrashLogDetail(entry: CrashEntry, modifier: Modifier = Modifier) {
             SelectionContainer {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     CrashLogHeading(entry)
-                    entry.thread?.let { Text("线程 $it", style = MaterialTheme.typography.bodyMedium) }
-                    entry.cpu?.let { Text("执行上下文 CPU$it", style = MaterialTheme.typography.bodyMedium) }
-                    entry.frame?.let { Text("栈顶 $it", style = MaterialTheme.typography.bodyMedium) }
+                    entry.thread?.let { Text("Wątek $it", style = MaterialTheme.typography.bodyMedium) }
+                    entry.cpu?.let { Text("Kontekst wykonania CPU$it", style = MaterialTheme.typography.bodyMedium) }
+                    entry.frame?.let { Text("Szczyt stosu $it", style = MaterialTheme.typography.bodyMedium) }
                     entry.detail?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
                 }
             }
         }
         if (entry.evidence.isEmpty()) {
-            item { Text("这条记录只保存了摘要。", style = MaterialTheme.typography.bodySmall) }
+            item { Text("Ten wpis zawiera tylko podsumowanie.", style = MaterialTheme.typography.bodySmall) }
         }
         for ((label, chunks) in sections) {
             item { Text(label, style = MaterialTheme.typography.titleSmall) }

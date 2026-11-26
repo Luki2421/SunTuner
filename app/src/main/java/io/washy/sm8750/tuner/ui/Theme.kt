@@ -61,7 +61,7 @@ internal object TunerThemeTokens {
 internal fun TextStyle.tabular(): TextStyle = copy(fontFeatureSettings = "tnum")
 
 internal enum class ThemeMode(val label: String) {
-    SYSTEM("跟随系统"), LIGHT("浅色"), DARK("深色");
+    SYSTEM("Systemowy"), LIGHT("Jasny"), DARK("Ciemny");
 
     @Composable
     fun isDark(): Boolean = when (this) {
@@ -78,10 +78,10 @@ internal enum class ThemeAccent(
     private val lightContainer: Color,
     private val darkContainer: Color,
 ) {
-    INDIGO("靛蓝", Color(0xFF4858CE), Color(0xFFBDC4FF), Color(0xFFDDE1FF), Color(0xFF303B83)),
-    TEAL("青绿", Color(0xFF006A60), Color(0xFF80D5C6), Color(0xFF9CF2E2), Color(0xFF005047)),
-    ROSE("玫红", Color(0xFF944B68), Color(0xFFFFB0CE), Color(0xFFFFD9E5), Color(0xFF76334F)),
-    AMBER("琥珀", Color(0xFF775900), Color(0xFFF1C04C), Color(0xFFFFDF93), Color(0xFF5B4300));
+    INDIGO("Indygo", Color(0xFF4858CE), Color(0xFFBDC4FF), Color(0xFFDDE1FF), Color(0xFF303B83)),
+    TEAL("Morski", Color(0xFF006A60), Color(0xFF80D5C6), Color(0xFF9CF2E2), Color(0xFF005047)),
+    ROSE("Różany", Color(0xFF944B68), Color(0xFFFFB0CE), Color(0xFFFFD9E5), Color(0xFF76334F)),
+    AMBER("Bursztyn", Color(0xFF775900), Color(0xFFF1C04C), Color(0xFFFFDF93), Color(0xFF5B4300));
 
     fun swatch(dark: Boolean): Color = if (dark) darkPrimary else lightPrimary
 

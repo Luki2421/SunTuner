@@ -90,10 +90,10 @@ internal fun BenchmarkScreen(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("烤机", Modifier.weight(1f), style = MaterialTheme.typography.headlineMedium)
+            Text("Test obciążenia", Modifier.weight(1f), style = MaterialTheme.typography.headlineMedium)
             if (batteryTemp != null) {
                 Text(
-                    "电池 ${decimal(batteryTemp / 10.0)} °C",
+                    "Bateria ${decimal(batteryTemp / 10.0)} °C",
                     style = MaterialTheme.typography.labelMedium.tabular(),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -121,37 +121,37 @@ internal fun BenchmarkScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(3.dp),
                         ) {
-                            Text("时长", style = MaterialTheme.typography.titleSmall)
+                            Text("Czas", style = MaterialTheme.typography.titleSmall)
                             FlowRow(
                                 modifier = Modifier.weight(1f),
                                 horizontalArrangement = Arrangement.spacedBy(3.dp, Alignment.End),
                             ) {
                                 for (seconds in BENCHMARK_DURATIONS_SECONDS) {
-                                    Choice("$seconds 秒", state.durationSeconds == seconds, editable,
+                                    Choice("$seconds s", state.durationSeconds == seconds, editable,
                                         { onDuration(seconds) }, Modifier.widthIn(min = 60.dp))
                                 }
                             }
                         }
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                             val threadCount = state.threads.toIntOrNull() ?: state.cores.size.coerceAtLeast(1)
-                            Text("线程", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                            Text("Wątki", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
                             Choice("−", false, editable && threadCount > state.cores.size.coerceAtLeast(1),
-                                { onThreads((threadCount - 1).toString()) }, Modifier.width(48.dp), "减少线程")
+                                { onThreads((threadCount - 1).toString()) }, Modifier.width(48.dp), "Mniej wątków")
                             ThreadCountField(state.threads, onThreads, editable, Modifier.width(48.dp))
                             Choice("+", false, editable && threadCount < 32,
-                                { onThreads((threadCount + 1).toString()) }, Modifier.width(48.dp), "增加线程")
+                                { onThreads((threadCount + 1).toString()) }, Modifier.width(48.dp), "Więcej wątków")
                         }
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(3.dp),
                         ) {
-                            Text("调频", style = MaterialTheme.typography.titleSmall)
+                            Text("Taktowanie", style = MaterialTheme.typography.titleSmall)
                             FlowRow(
                                 modifier = Modifier.weight(1f),
                                 horizontalArrangement = Arrangement.spacedBy(3.dp, Alignment.End),
                             ) {
                                 for ((mode, label) in listOf(
-                                    FrequencyMode.SYSTEM to "系统", FrequencyMode.MAX to "性能", FrequencyMode.FIXED to "锁频",
+                                    FrequencyMode.SYSTEM to "System", FrequencyMode.MAX to "Maks.", FrequencyMode.FIXED to "Stałe",
                                 )) {
                                     Choice(label, mode == state.frequencyMode,
                                         editable && (mode != FrequencyMode.FIXED || state.benchmarkDevice?.fixedSupported != false),
@@ -172,7 +172,7 @@ internal fun BenchmarkScreen(
                             }
                         }
 
-                        SettingsMenu("负载", state.workload.label, WorkloadKind.entries, { it.label }, editable, onWorkload)
+                        SettingsMenu("Obciążenie", state.workload.label, WorkloadKind.entries, { it.label }, editable, onWorkload)
 
                         Button(
                             onClick = if (running) onStop else onStart,
@@ -186,7 +186,7 @@ internal fun BenchmarkScreen(
                                 SymbolIcon(TunerSymbol.PLAY, Modifier.size(18.dp))
                             }
                             Text(
-                                if (!running) "开始烤机" else if (state.loadStopping) "正在停止…" else "停止烤机",
+                                if (!running) "Start testu" else if (state.loadStopping) "Zatrzymywanie…" else "Stop testu",
                                 Modifier.padding(start = 6.dp),
                             )
                         }
@@ -194,7 +194,7 @@ internal fun BenchmarkScreen(
                             val total = state.durationSeconds
                             val elapsed = state.loadPhaseElapsedSec.coerceIn(0, total)
                             Text(
-                                "$elapsed / $total 秒",
+                                "$elapsed / $total s",
                                 Modifier.align(Alignment.CenterHorizontally).padding(bottom = 3.dp),
                                 style = MaterialTheme.typography.labelMedium.tabular(),
                             )
@@ -204,15 +204,15 @@ internal fun BenchmarkScreen(
             }
 
             if (online.isEmpty() && !running) {
-                item { Text("请先在电压页刷新设备信息。", Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.bodySmall) }
+                item { Text("Najpierw odśwież dane urządzenia na stronie Napięcie.", Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.bodySmall) }
             }
             val run = state.lastRun
             if (run != null) {
                 item {
                     val thermal = if (run.thermalStart != null && run.thermalEnd != null) {
-                        "温控 ${run.thermalStart}→${run.thermalEnd}"
+                        "Termika ${run.thermalStart}→${run.thermalEnd}"
                     } else null
-                    SectionHeader(title = "本次实测", subtitle = thermal)
+                    SectionHeader(title = "Wyniki tego testu", subtitle = thermal)
                 }
                 item { RunKpiGrid(summary = run.summarizeStress(), run = run) }
                 item { RunTechnicalDetails(run = run) }
@@ -231,14 +231,14 @@ private fun CorePicker(online: Set<Int>, selected: Set<Int>, editable: Boolean, 
     ) {
         Column(Modifier.padding(start = 10.dp, end = 10.dp, bottom = 10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("核心", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                Text("Rdzenie", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                 Box {
                     TextButton(
                         onClick = { expanded = true },
                         enabled = editable,
                         contentPadding = PaddingValues(horizontal = 8.dp),
                     ) {
-                        Text("预设")
+                        Text("Presety")
                         SymbolIcon(TunerSymbol.DOWN, Modifier.size(18.dp))
                     }
                     DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
@@ -305,7 +305,7 @@ private fun CoreChoice(
         selected = selected,
         onClick = onClick,
         enabled = editable && available,
-        modifier = modifier.semantics { contentDescription = if (available) "CPU$core" else "CPU$core 离线" },
+        modifier = modifier.semantics { contentDescription = if (available) "CPU$core" else "CPU$core offline" },
         shape = shape,
         color = when {
             selected -> colors.primary
@@ -329,7 +329,7 @@ private fun CoreChoice(
                 style = MaterialTheme.typography.labelLarge.tabular(),
                 fontWeight = if (selected) FontWeight.SemiBold else null,
             )
-            if (!available) Text("离线", style = MaterialTheme.typography.labelSmall)
+            if (!available) Text("offline", style = MaterialTheme.typography.labelSmall)
         }
     }
 }
@@ -409,7 +409,7 @@ private fun ThreadCountField(value: String, onChange: (String) -> Unit, enabled:
         value = value,
         onValueChange = onChange,
         modifier = modifier.onFocusChanged { focused = it.isFocused }
-            .semantics { contentDescription = "线程数" },
+            .semantics { contentDescription = "Liczba wątków" },
         enabled = enabled,
         singleLine = true,
         textStyle = style.copy(color = if (enabled) colors.onSurface else colors.onSurfaceVariant),

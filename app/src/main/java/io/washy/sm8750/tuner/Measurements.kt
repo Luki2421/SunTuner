@@ -67,12 +67,12 @@ internal fun parseBenchmarkDevice(output: String): BenchmarkDevice {
         it.substringBefore('-').toInt()..it.substringAfter('-', it).toInt()
     }.toSet()
     val bootId = value("BOOT")
-    require(bootId.isNotBlank() && online.isNotEmpty() && online.all { it in 0..7 }) { "CPU 拓扑读回不完整" }
+    require(bootId.isNotBlank() && online.isNotEmpty() && online.all { it in 0..7 }) { "Niepełny odczyt topologii CPU" }
     val frequencies = online.map(::domainFor).toSet().associateWith { domain ->
         val policy = if (domain == 0) 0 else 6
         val points = value("POLICY $policy").split(Regex("\\s+")).map(String::toInt)
         require(points.isNotEmpty() && points.all { it > 0 }) {
-            "policy$policy 的系统频点表无效"
+            "Nieprawidłowa tabela częstotliwości policy$policy"
         }
         points.distinct().sorted()
     }
@@ -89,8 +89,8 @@ internal enum class FrequencyMode(val argument: String) {
 
 internal enum class WorkloadKind(val argument: String, val label: String) {
     MIXED("mixed", "INT + FP"),
-    INT("int", "纯 INT"),
-    FP("fp", "纯 FP · OpenBLAS"),
+    INT("int", "Tylko INT"),
+    FP("fp", "Tylko FP · OpenBLAS"),
 }
 
 internal fun domainFor(core: Int): Int = if (core < 6) 0 else 1
@@ -144,18 +144,18 @@ internal data class PvcSample(
 )
 
 internal enum class PvcCaptureStatus(val label: String) {
-    OK("PMIC PVC 实测"),
-    EMPTY("PVC 无稳态样本"),
-    UNSUPPORTED("内核不支持 PVC"),
-    BUSY("PVC 模块忙"),
-    SKIPPED("未触发 PVC"),
+    OK("Pomiar PMIC PVC"),
+    EMPTY("Brak stabilnych próbek PVC"),
+    UNSUPPORTED("Jądro nie obsługuje PVC"),
+    BUSY("Moduł PVC zajęty"),
+    SKIPPED("PVC nie uruchomiono"),
 }
 
 internal enum class VoltageSourceKind(val label: String) {
-    PVC_MEASURED("PMIC PVC 实测"),
+    PVC_MEASURED("Pomiar PMIC PVC"),
     MIXED("PVC + SCMI"),
-    SCMI_MODEL("SCMI 计划"),
-    UNAVAILABLE("未读取"),
+    SCMI_MODEL("Plan SCMI"),
+    UNAVAILABLE("Nie odczytano"),
 }
 
 internal data class LoadStats(
@@ -280,7 +280,7 @@ internal fun parsePlan(output: String): DevicePlan {
     val sm8845 = model == "SM8845"
     fun rows(name: String): List<Level> {
         val start = lines.indexOf("BEGIN $name")
-        require(start >= 0) { "SCMI 计划缺失" }
+        require(start >= 0) { "Brak planu SCMI" }
         val levels = lines.drop(start + 1).takeWhile { !it.startsWith("BEGIN ") && it != "END" }
             .filter { it.startsWith("0,") || it.startsWith("1,") }
             .map {
@@ -294,7 +294,7 @@ internal fun parsePlan(output: String): DevicePlan {
             (sm8850 || sm8845 || domain.size == 16) && domain.isNotEmpty() &&
                 domain.map(Level::index) == domain.indices.toList() &&
                 domain.zipWithNext().all { (a, b) -> a.khz < b.khz }
-        }) { "SCMI 计划不完整" }
+        }) { "Niepełny plan SCMI" }
         return levels
     }
 
@@ -320,7 +320,7 @@ internal fun parsePlan(output: String): DevicePlan {
         val coefficient = if (sm8850) 150L else 136L
         coefficient to applyVoltageModel(reported, coefficient)
     }
-    if (sm8850) require(current.all { it.millivolts != null }) { "SM8850 SCMI 电压模型校验失败" }
+    if (sm8850) require(current.all { it.millivolts != null }) { "Weryfikacja modelu napięć SCMI SM8850 nie powiodła się" }
     val state = PlanState.valueOf(field("STATE").uppercase())
     val declaredBaselineSource = BaselineSource.valueOf(field("BASELINE_SOURCE").uppercase())
     val baseline = when (declaredBaselineSource) {
@@ -334,7 +334,7 @@ internal fun parsePlan(output: String): DevicePlan {
         }
         BaselineSource.NONE -> null
     }
-    require(lines.contains("END")) { "SCMI 读回未完成" }
+    require(lines.contains("END")) { "Odczyt SCMI nie został ukończony" }
 
     return DevicePlan(
         bootId = field("BOOT"),
@@ -365,7 +365,7 @@ internal fun parseLoadStats(
 ): LoadStats? {
     val lines = output.lines()
     if ("STOPPED" in lines) return null
-    require("DONE" in lines && "FINISH" in lines) { "烤机采样未完整结束" }
+    require("DONE" in lines && "FINISH" in lines) { "Próbkowanie testu nie zakończyło się w pełni" }
     return parseLoadStatsLines(lines, config, frequencies, allowExtraFrequencies)
 }
 
@@ -379,11 +379,11 @@ private fun parseLoadStatsLines(
     val elapsed = timeParts[0]
     val intWallNs = timeParts.getOrElse(1) { 0L }
     val fpWallNs = timeParts.getOrElse(2) { 0L }
-    require(elapsed > 0) { "烤机时长无效" }
+    require(elapsed > 0) { "Nieprawidłowy czas testu" }
 
     val cores = lines.filter { it.startsWith("CPU ") }.map { line ->
         val parts = line.split(' ')
-        require(parts.size >= 13) { "核心算力输出字段不完整" }
+        require(parts.size >= 13) { "Niepełne dane wydajności rdzeni" }
         val workload = parts.subList(7, 13).map(String::toLong)
         CoreLoad(
             core = parts[1].toInt(),
@@ -399,24 +399,24 @@ private fun parseLoadStatsLines(
         cores.size == config.cores.size && cores.map { it.core }.toSet() == config.cores &&
             cores.sumOf { it.threads } == config.threads &&
             cores.all { it.threads > 0 && it.busyNs > 0 && it.iterations > 0 },
-    ) { "实际执行的绑核配置与请求不一致" }
+    ) { "Faktyczne przypięcie do rdzeni różni się od żądanego" }
 
     val residency = lines.filter { it.startsWith("FREQ ") }.map { line ->
         val parts = line.split(' ')
         Triple(domainFor(parts[1].toInt()), parts[2].toInt(), parts[3].toLong())
     }.groupBy { it.first }
     val expectedDomains = config.cores.map(::domainFor).toSet()
-    require(residency.keys == expectedDomains) { "频率驻留缺少集群" }
+    require(residency.keys == expectedDomains) { "Brak klastra w rozkładzie częstotliwości" }
 
     val limits = lines.filter { it.startsWith("LIMIT ") }.map { line ->
         val p = line.split(' ').drop(1).map(String::toInt)
         require(
             p.size == 6 && p[2] in 1..p[3] && p[3] <= p[1] &&
                 p[4] in 1..p[5] && p[5] <= p[1],
-        ) { "频率约束数据无效" }
+        ) { "Nieprawidłowe dane ograniczeń częstotliwości" }
         p
     }.associateBy { domainFor(it[0]) }
-    require(limits.keys == expectedDomains) { "频率上限缺少集群" }
+    require(limits.keys == expectedDomains) { "Brak klastra w limitach częstotliwości" }
 
     val profiles = residency.mapValues { (domain, entries) ->
         val dwell = entries.associate { it.second to it.third }
@@ -425,7 +425,7 @@ private fun parseLoadStatsLines(
         require(
             entries.size == dwell.size && matching &&
                 dwell.values.all { it >= 0 } && dwell.values.sum() > 0,
-        ) { "频率驻留与设备频点表不匹配" }
+        ) { "Rozkład częstotliwości nie pasuje do tabeli urządzenia" }
         val limit = limits.getValue(domain)
         PolicyLoad(limit[2], limit[3], limit[4], limit[5], dwell)
     }

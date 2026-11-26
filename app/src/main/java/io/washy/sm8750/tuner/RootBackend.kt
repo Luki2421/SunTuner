@@ -99,8 +99,8 @@ internal class RootBackend(private val context: Context) {
     }
 
     private fun installAssets(assetPath: String, directory: File) {
-        if (directory.isFile) check(directory.delete()) { "无法替换 Root 后端文件 $assetPath" }
-        check(directory.isDirectory || directory.mkdirs()) { "无法准备 Root 后端 $assetPath" }
+        if (directory.isFile) check(directory.delete()) { "Nie można zastąpić pliku backendu root $assetPath" }
+        check(directory.isDirectory || directory.mkdirs()) { "Nie można przygotować backendu root $assetPath" }
 
         val assets = context.assets
         val names = checkNotNull(assets.list(assetPath)).toSet()
@@ -119,7 +119,7 @@ internal class RootBackend(private val context: Context) {
                 assets.open(path).use { input ->
                     temporary.outputStream().use { output -> input.copyTo(output) }
                 }
-                check(temporary.renameTo(destination)) { "无法准备 Root 后端文件 $path" }
+                check(temporary.renameTo(destination)) { "Nie można przygotować pliku backendu root $path" }
             } finally {
                 temporary.delete()
             }
@@ -138,7 +138,7 @@ internal class RootBackend(private val context: Context) {
     }
 
     suspend fun exportCrashLog(destination: Uri, entry: CrashEntry) = withContext(Dispatchers.IO) {
-        val output = context.contentResolver.openOutputStream(destination, "wt") ?: error("无法打开保存位置")
+        val output = context.contentResolver.openOutputStream(destination, "wt") ?: error("Nie można otworzyć miejsca zapisu")
         output.use { it.write(entry.reportText().encodeToByteArray()) }
     }
 
@@ -207,15 +207,15 @@ internal class RootBackend(private val context: Context) {
                     val isFirmware = name != "config.gz"
                     val entryName = if (isFirmware) "$name$slot.img" else name
                     val unavailable = when {
-                        bootId == null -> "未采集 Root 启动信息"
-                        isFirmware && slot.isEmpty() -> "无法确认活动槽位"
+                        bootId == null -> "Nie zebrano informacji o rozruchu (root)"
+                        isFirmware && slot.isEmpty() -> "Nie można potwierdzić aktywnego slotu"
                         else -> try {
                             readDiagnosticFile(bootId, name, slot, staged)
                             null
                         } catch (e: CancellationException) {
                             throw e
                         } catch (e: Exception) {
-                            e.message?.lineSequence()?.firstOrNull()?.take(180) ?: "读取失败"
+                            e.message?.lineSequence()?.firstOrNull()?.take(180) ?: "Odczyt nieudany"
                         }
                     }
                     if (unavailable == null) {
@@ -233,7 +233,7 @@ internal class RootBackend(private val context: Context) {
                 zip.closeEntry()
             }
             val output = context.contentResolver.openOutputStream(destination, "wt")
-                ?: error("无法打开兼容性包保存位置")
+                ?: error("Nie można otworzyć miejsca zapisu pakietu zgodności")
             output.use { stream -> archive.inputStream().use { it.copyTo(stream) } }
             missingFiles
         } finally {
@@ -249,11 +249,11 @@ internal class RootBackend(private val context: Context) {
                 val report = process.errorStream.bufferedReader().use { it.readText() }
                 check(process.waitFor() == 0) {
                     report.lineSequence().firstOrNull { it.startsWith("ERROR ") }?.removePrefix("ERROR ")
-                        ?: "Root 读取失败"
+                        ?: "Odczyt root nieudany"
                 }
                 val size = report.lineSequence().singleOrNull { it.startsWith("SIZE ") }
                     ?.removePrefix("SIZE ")?.toLongOrNull()
-                check(size != null && size > 0 && destination.length() == size) { "文件读取不完整" }
+                check(size != null && size > 0 && destination.length() == size) { "Plik odczytany niekompletnie" }
             } finally {
                 process.destroy()
             }
@@ -272,7 +272,7 @@ internal class RootBackend(private val context: Context) {
             val staged = File.createTempFile("cdt-restore-", ".img", context.cacheDir)
             try {
                 val sourceStream = context.contentResolver.openInputStream(source)
-                    ?: error("无法打开所选 CDT 镜像")
+                    ?: error("Nie można otworzyć wybranego obrazu CDT")
                 sourceStream.use { input ->
                     staged.outputStream().use { output ->
                         val buffer = ByteArray(8192)
@@ -281,7 +281,7 @@ internal class RootBackend(private val context: Context) {
                             val count = input.read(buffer)
                             if (count == -1) break
                             total += count
-                            check(total <= 1_048_576) { "所选文件超出 CDT 镜像大小上限" }
+                            check(total <= 1_048_576) { "Wybrany plik przekracza maksymalny rozmiar obrazu CDT" }
                             output.write(buffer, 0, count)
                         }
                     }
@@ -366,10 +366,10 @@ internal class RootBackend(private val context: Context) {
         }
         val reportMissing = plan == null && partition?.standalone != true
         val message = when (outcome) {
-            CdtOutcome.VERIFIED -> if (reportMissing) "CDT 校验通过，电压计划读取失败，可稍后刷新。" else null
-            CdtOutcome.UNCHANGED -> "CDT 未改动。\n${operationFailure?.message ?: "写入未开始。"}"
-            CdtOutcome.ROLLED_BACK -> "操作失败，已恢复并校验操作前的 CDT。"
-            CdtOutcome.UNKNOWN -> "无法确认 CDT 操作结果。请先刷新并检查恢复结果，再重启。"
+            CdtOutcome.VERIFIED -> if (reportMissing) "CDT zweryfikowana, ale odczyt planu napięć nie powiódł się. Odśwież później." else null
+            CdtOutcome.UNCHANGED -> "CDT bez zmian.\n${operationFailure?.message ?: "Zapis się nie rozpoczął."}"
+            CdtOutcome.ROLLED_BACK -> "Operacja nieudana. Przywrócono i zweryfikowano CDT sprzed operacji."
+            CdtOutcome.UNKNOWN -> "Nie można potwierdzić wyniku operacji CDT. Najpierw odśwież i sprawdź przywracanie, dopiero potem restartuj."
         }
         log.appendLine("FINAL_CDT_RESULT=$outcome")
         log.appendLine("END_UTC=${Instant.now()}")
@@ -426,9 +426,9 @@ internal class RootBackend(private val context: Context) {
     }.getOrNull()
 
     suspend fun exportCdtFailureLog(destination: Uri) = withContext(Dispatchers.IO) {
-        val log = readCdtFailureLog() ?: error("没有找到保存的 CDT 刷入日志")
+        val log = readCdtFailureLog() ?: error("Nie znaleziono zapisanego logu zapisu CDT")
         val output = context.contentResolver.openOutputStream(destination, "wt")
-            ?: error("无法打开刷入日志文件")
+            ?: error("Nie można otworzyć pliku logu zapisu")
         output.bufferedWriter(Charsets.UTF_8).use { it.write(log) }
     }
 
@@ -440,15 +440,15 @@ internal class RootBackend(private val context: Context) {
         val output = command(listOf("cdt_backup"))
         val sha256 = output.lineSequence().singleOrNull { it.startsWith("CDT_SHA256 ") }
             ?.removePrefix("CDT_SHA256 ")
-            ?: error("未返回备份校验哈希")
+            ?: error("Nie zwrócono sumy kontrolnej kopii")
         val encoded = output.substringAfter("CDT_IMAGE_BEGIN\n", "").substringBefore("\nCDT_IMAGE_END", "")
-        check(encoded.isNotBlank()) { "未返回完整 CDT 镜像" }
+        check(encoded.isNotBlank()) { "Nie zwrócono pełnego obrazu CDT" }
         val image = Base64.decode(encoded, Base64.DEFAULT)
         val actualSha256 = MessageDigest.getInstance("SHA-256").digest(image).joinToString("") { "%02x".format(it) }
-        check(actualSha256 == sha256) { "CDT 镜像校验失败" }
+        check(actualSha256 == sha256) { "Weryfikacja obrazu CDT nie powiodła się" }
 
         val resolver = context.contentResolver
-        val stream = resolver.openOutputStream(destination, "wt") ?: error("无法打开 CDT 备份文件")
+        val stream = resolver.openOutputStream(destination, "wt") ?: error("Nie można otworzyć pliku kopii CDT")
         stream.use { it.write(image) }
         val displayName = runCatching {
             resolver.query(destination, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
@@ -500,7 +500,7 @@ internal class RootBackend(private val context: Context) {
                     throw MissingCdtBackupException(backupMissing.removePrefix("CDT_NO_BACKUP "))
                 }
                 error(errors.joinToString("\n").ifBlank {
-                    output.trim().takeLast(500).ifBlank { "Root 命令失败，请检查授权" }
+                    output.trim().takeLast(500).ifBlank { "Polecenie root nie powiodło się, sprawdź uprawnienia" }
                 })
             }
             output
@@ -517,7 +517,7 @@ internal class RootBackend(private val context: Context) {
         return try {
             builder.start()
         } catch (e: java.io.IOException) {
-            throw IllegalStateException("无法启动 Root 后端，请检查 Root 授权", e)
+            throw IllegalStateException("Nie można uruchomić backendu root, sprawdź uprawnienia root", e)
         }
     }
 

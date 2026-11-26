@@ -34,11 +34,11 @@ internal sealed interface UpdateState {
     data object Checking : UpdateState
     data object StartingDownload : UpdateState
     enum class Message(val text: String) : UpdateState {
-        UP_TO_DATE("已是最新版本"),
-        CHECK_FAILED("检查更新失败，请稍后重试"),
-        DOWNLOAD_STARTED("已开始下载更新"),
-        DOWNLOAD_INTERRUPTED("下载未完成，请重试"),
-        DOWNLOAD_FAILED("无法开始下载，请稍后重试"),
+        UP_TO_DATE("Masz najnowszą wersję"),
+        CHECK_FAILED("Sprawdzanie aktualizacji nie powiodło się, spróbuj później"),
+        DOWNLOAD_STARTED("Rozpoczęto pobieranie aktualizacji"),
+        DOWNLOAD_INTERRUPTED("Pobieranie nie zostało ukończone, spróbuj ponownie"),
+        DOWNLOAD_FAILED("Nie można rozpocząć pobierania, spróbuj później"),
     }
     data class Available(val version: String, val notes: String, val apkUrl: String) : UpdateState {
         val apkName: String get() = apkUrl.substringAfterLast('/')

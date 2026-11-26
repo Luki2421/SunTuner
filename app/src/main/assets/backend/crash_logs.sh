@@ -6,7 +6,7 @@ umask 077
 
 fail() { printf 'ERROR %s\n' "$*" >&2; exit 1; }
 
-[ "$(id -u)" = 0 ] || fail '管理设备崩溃日志需要 Root 授权'
+[ "$(id -u)" = 0 ] || fail 'Zarządzanie logami awarii wymaga uprawnień root'
 critical=/mnt/vendor/oplusreserve/media/log/criticalLog/persist/critical.log
 vendor=/data/debugging/last_kmsg.txt
 tool_root=/data/adb/sm8750-tuner
@@ -53,25 +53,25 @@ collect() {
 }
 
 delete_kernel() {
-    [ "$#" = 2 ] || fail '内核日志参数无效'
+    [ "$#" = 2 ] || fail 'Nieprawidłowe parametry logu jądra'
     name=$1
     digest=$2
     case "$name" in
         dmesg-ramoops*|console-ramoops*)
-            case "$name" in *[!a-zA-Z0-9_.-]*) fail '日志名称无效' ;; esac
+            case "$name" in *[!a-zA-Z0-9_.-]*) fail 'Nieprawidłowa nazwa logu' ;; esac
             path=/sys/fs/pstore/$name
             ;;
         last_kmsg.txt) path=$vendor ;;
-        *) fail '此日志源不支持删除' ;;
+        *) fail 'To źródło logów nie obsługuje usuwania' ;;
     esac
-    case "$digest" in *[!a-f0-9]*) fail '日志校验值无效' ;; esac
-    [ "${#digest}" = 64 ] || fail '日志校验值无效'
-    [ ! -L "$path" ] || fail '日志路径已变更，请刷新后重试'
+    case "$digest" in *[!a-f0-9]*) fail 'Nieprawidłowa suma kontrolna logu' ;; esac
+    [ "${#digest}" = 64 ] || fail 'Nieprawidłowa suma kontrolna logu'
+    [ ! -L "$path" ] || fail 'Ścieżka logu się zmieniła, odśwież i spróbuj ponownie'
     [ -e "$path" ] || return 0
-    sum=$(sha256sum "$path") || fail "无法校验 $name"
+    sum=$(sha256sum "$path") || fail "Nie można zweryfikować $name"
     [ "${sum%% *}" = "$digest" ] || return 0
-    unlink "$path" || fail "系统拒绝删除 $name"
-    [ ! -e "$path" ] || fail "无法确认 $name 已删除"
+    unlink "$path" || fail "System odmówił usunięcia $name"
+    [ ! -e "$path" ] || fail "Nie można potwierdzić usunięcia $name"
 }
 
 delete_critical() {
@@ -79,54 +79,54 @@ delete_critical() {
         0) ;;
         2)
             wanted_date=$1; wanted_marker=$2
-            [ "${#wanted_date}" = 19 ] || fail '崩溃记录时间无效'
-            case "$wanted_marker" in kernel_panic*) ;; *) fail '崩溃记录标记无效' ;; esac
+            [ "${#wanted_date}" = 19 ] || fail 'Nieprawidłowy czas wpisu awarii'
+            case "$wanted_marker" in kernel_panic*) ;; *) fail 'Nieprawidłowy znacznik wpisu awarii' ;; esac
             ;;
-        *) fail '厂商日志参数无效' ;;
+        *) fail 'Nieprawidłowe parametry logu producenta' ;;
     esac
-    [ ! -L "$critical" ] || fail '厂商日志路径已变更'
+    [ ! -L "$critical" ] || fail 'Ścieżka logu producenta się zmieniła'
     [ -e "$critical" ] || return 0
-    [ -f "$critical" ] || fail '厂商日志不是普通文件'
+    [ -f "$critical" ] || fail 'Log producenta nie jest zwykłym plikiem'
 
     exec 9<"$critical"
-    flock -n -x 0 <&9 || fail '厂商日志正在使用，请稍后重试'
-    sig=$(stat -Lc '%d:%i:%s:%y:%z' "/proc/$$/fd/9") || fail '无法读取厂商日志文件状态'
-    result=$(mktemp "${critical%/*}/.suntuner-crash.XXXXXX") || fail '无法准备设备日志更新'
+    flock -n -x 0 <&9 || fail 'Log producenta jest w użyciu, spróbuj później'
+    sig=$(stat -Lc '%d:%i:%s:%y:%z' "/proc/$$/fd/9") || fail 'Nie można odczytać stanu pliku logu producenta'
+    result=$(mktemp "${critical%/*}/.suntuner-crash.XXXXXX") || fail 'Nie można przygotować aktualizacji logu urządzenia'
     filter=
     trap 'unlink "$result" 2>/dev/null || true; [ -z "$filter" ] || unlink "$filter" 2>/dev/null || true' EXIT
 
-    mkdir -p "$tool_root" || fail '无法准备 Root 日志工具目录'
-    filter=$(mktemp "$tool_root/crash-log-filter.XXXXXX") || fail '无法准备日志过滤工具'
-    cp "${0%/*}/crash_log_filter" "$filter" && chmod 700 "$filter" || fail '无法加载日志过滤工具'
+    mkdir -p "$tool_root" || fail 'Nie można przygotować katalogu narzędzi logów'
+    filter=$(mktemp "$tool_root/crash-log-filter.XXXXXX") || fail 'Nie można przygotować filtra logów'
+    cp "${0%/*}/crash_log_filter" "$filter" && chmod 700 "$filter" || fail 'Nie można załadować filtra logów'
     code=0
     "$filter" "$@" <&9 > "$result" || code=$?
     case "$code" in
         0) ;;
         3) return 0 ;;
-        *) fail '无法过滤厂商日志，原文件未修改' ;;
+        *) fail 'Nie można przefiltrować logu producenta, oryginał bez zmian' ;;
     esac
 
     ownership=$(stat -c '%u:%g' "$critical")
     mode=$(stat -c '%a' "$critical")
     label=$(ls -Zd "$critical")
     chown "$ownership" "$result" && chmod "$mode" "$result" && chcon "${label%% *}" "$result" ||
-        fail '无法保留厂商日志属性'
-    sync || fail '写入厂商日志临时文件失败'
+        fail 'Nie można zachować atrybutów logu producenta'
+    sync || fail 'Zapis pliku tymczasowego logu producenta nieudany'
     if command -v lsof >/dev/null 2>&1; then
-        holders=$(lsof -t "$critical" 9<&-) || fail '无法确认厂商日志是否正在使用'
+        holders=$(lsof -t "$critical" 9<&-) || fail 'Nie można sprawdzić, czy log producenta jest w użyciu'
         others=$(printf '%s\n' "$holders" | awk -v self="$$" 'NF && $0 != self')
-        [ -z "$others" ] || fail '厂商进程正在使用日志，请稍后重试'
+        [ -z "$others" ] || fail 'Proces producenta używa logu, spróbuj później'
     fi
     [ "$(stat -c '%d:%i:%s:%y:%z' "$critical")" = "$sig" ] ||
-        fail '厂商日志正在更新，请刷新后重试'
-    mv -f "$result" "$critical" || fail '系统拒绝更新厂商日志'
+        fail 'Log producenta jest aktualizowany, odśwież i spróbuj ponownie'
+    mv -f "$result" "$critical" || fail 'System odmówił aktualizacji logu producenta'
 }
 
 action=${1:-collect}
 [ "$#" = 0 ] || shift
 case "$action" in
-    collect) [ "$#" = 0 ] || fail '日志参数无效'; collect ;;
+    collect) [ "$#" = 0 ] || fail 'Nieprawidłowe parametry logu'; collect ;;
     delete_critical) delete_critical "$@" ;;
     delete_kernel) delete_kernel "$@" ;;
-    *) fail '日志操作无效' ;;
+    *) fail 'Nieprawidłowa operacja na logach' ;;
 esac
