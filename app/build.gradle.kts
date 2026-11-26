@@ -18,6 +18,17 @@ android {
         versionName = providers.gradleProperty("releaseVersionName").orElse("0.5.3beta").get()
     }
 
+    // Fork: fixed debug key so every CI build installs over the previous one.
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("debug.keystore")
+            storeType = "pkcs12"
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
