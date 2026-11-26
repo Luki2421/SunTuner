@@ -127,6 +127,8 @@ internal fun VoltageScreen(
         device?.sm8850 == true && cdtState == PlanState.CDT_WRITTEN -> sm8850CdtState(device)
         partition?.standalone == true && cdtState == PlanState.CDT_WRITTEN -> {
             if (partition.pendingReboot) "CDT zapisana · czeka na restart" to Tone.WARNING
+            else if (device != null && device.baselineSource == BaselineSource.PERSISTED && device.baseline != null)
+                sm8850CdtState(device)
             else "CDT zapisana · efekt niepotwierdzony" to Tone.INFO
         }
         else -> planStateTag(cdtState)
