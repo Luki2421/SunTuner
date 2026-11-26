@@ -185,13 +185,18 @@ kernel_module_asset() {
         esac
     elif is_sm8845; then
         [ "$name" = qcom-scmi-ro ] || return 1
-        # The SCMI structs and all module CRCs match this Android 15 GKI.
-        case "$(uname -r)" in
-            6.6.139-android15-8-g5d4cdf2ffe45-*) ;;
-            *) return 1 ;;
-        esac
         pages=$(kernel_page_size) || return 1
         [ "$pages" = 4096 ] || return 1
+        case "$(uname -r)" in
+            # The SCMI structs and all module CRCs match this Android 15 GKI.
+            6.6.139-android15-8-g5d4cdf2ffe45-*) ;;
+            # Android 16 GKI generation 5 (e.g. RMX8899 6.12.38-android16-5).
+            # The generation 5 reader accepts any level count up to 128, and
+            # arm_scmi/protocols.h only gained a macro between 6.12.23 and
+            # 6.12.38, so the handle and xfer ops layout match.
+            6.12.*-android16-5-*) directory=sm8850/android16-5-4k ;;
+            *) return 1 ;;
+        esac
     fi
     local asset="modules/$directory/$name.ko"
     [ -r "$bundle/$asset" ] || return 1
@@ -469,9 +474,11 @@ prepare_report() {
 }
 
 plan_frequencies() {
-    local sm8850=0
-    if is_sm8850; then sm8850=1; fi
-    awk -F, -v sm8850="$sm8850" '
+    local sm8850=0 any_count=0
+    if is_sm8850; then sm8850=1; any_count=1; fi
+    # SM8845 firmware other than OPD2515 may expose a different level count.
+    if is_sm8845; then any_count=1; fi
+    awk -F, -v sm8850="$sm8850" -v any_count="$any_count" '
         /^[01],/ {
             if (NF != 7) exit 1
             for (i = 1; i <= NF; i++) if ($i !~ /^[0-9]+$/ || $i > 2147483647) exit 1
@@ -486,7 +493,7 @@ plan_frequencies() {
             print $1, $2, $6
         }
         END {
-            if (sm8850 ? (count[0] < 1 || count[1] < 1) : (count[0] != 16 || count[1] != 16)) exit 1
+            if (any_count ? (count[0] < 1 || count[1] < 1) : (count[0] != 16 || count[1] != 16)) exit 1
         }
     ' "$1"
 }

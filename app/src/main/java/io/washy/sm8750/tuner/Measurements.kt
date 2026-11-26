@@ -291,7 +291,7 @@ internal fun parsePlan(output: String): DevicePlan {
             .sortedWith(compareBy(Level::domain, Level::index))
         val domains = levels.groupBy(Level::domain)
         require(domains.keys == setOf(0, 1) && domains.values.all { domain ->
-            (sm8850 || domain.size == 16) &&
+            (sm8850 || sm8845 || domain.size == 16) && domain.isNotEmpty() &&
                 domain.map(Level::index) == domain.indices.toList() &&
                 domain.zipWithNext().all { (a, b) -> a.khz < b.khz }
         }) { "SCMI 计划不完整" }
@@ -308,9 +308,13 @@ internal fun parsePlan(output: String): DevicePlan {
     val reported = rows("current")
     val (pdp1Coefficient, current) = if (sm8845) {
         // The device capture matches 136; another stock PDP image uses 150.
-        listOf(136L, 150L)
+        // Other SM8845 firmware (e.g. RMX8899) may ship a different PDP1 K_DMIPS_HZ,
+        // so fall back to the unique integer coefficient that reproduces every row.
+        fun fits(candidates: Iterable<Long>) = candidates
             .map { coefficient -> coefficient to applyVoltageModel(reported, coefficient) }
-            .singleOrNull { (_, plan) -> plan.all { it.millivolts != null } }
+            .filter { (_, plan) -> plan.all { it.millivolts != null } }
+        fits(listOf(136L, 150L)).singleOrNull()
+            ?: fits(50L..300L).singleOrNull()
             ?: (null to reported)
     } else {
         val coefficient = if (sm8850) 150L else 136L
